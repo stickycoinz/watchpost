@@ -5633,7 +5633,10 @@ function instanceAsset(name, o = {}) {
   const src = ASSETS.lib[name];
   if (!src) return null;
   const g = src.root.clone(true);
-  g.traverse(obj => { if (obj.geometry) obj.userData.shared = true; });
+  g.userData.assetName = name;
+  const dropL = [];
+  g.traverse(obj => { if (obj.geometry) obj.userData.shared = true; if (obj.isLight) dropL.push(obj); });
+  for (const l of dropL) if (l.parent) l.parent.remove(l);
   const s = o.scale != null ? o.scale : 1;
   g.scale.setScalar(s);
   if (o.rx) g.rotation.x = o.rx;
@@ -5734,6 +5737,62 @@ function loadGameAssets() {
   }))).then(() => { ASSETS.ready = true; });
 }
 
+
+function mergeGeometriesSimple(geos) {
+  if (!geos || !geos.length) return null;
+  const names = ['position', 'normal', 'uv', 'color'];
+  const counts = geos.map(g => g.getAttribute('position') && g.getAttribute('position').count || 0);
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return null;
+  const out = new THREE.BufferGeometry();
+  for (const name of names) {
+    if (!geos[0].getAttribute(name)) continue;
+    const item = geos[0].getAttribute(name).itemSize;
+    const arr = new Float32Array(total * item);
+    let o = 0;
+    for (let i = 0; i < geos.length; i++) {
+      const a = geos[i].getAttribute(name);
+      if (a && a.array) arr.set(a.array, o);
+      o += counts[i] * item;
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, item));
+  }
+  return out;
+}
+function bakeSharedMeshes(root) {
+  if (!root) return;
+  root.updateMatrixWorld(true);
+  const list = [];
+  root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.getAttribute('position')) list.push(o); });
+  if (list.length < 2) return;
+  const byMat = new Map();
+  for (const m of list) {
+    if (Array.isArray(m.material) || !m.material) continue;
+    const id = m.material.uuid;
+    if (!byMat.has(id)) byMat.set(id, { mat: m.material, items: [] });
+    byMat.get(id).items.push(m);
+  }
+  byMat.forEach(group => {
+    if (group.items.length < 2) return;
+    const geos = [];
+    for (const mesh of group.items) {
+      const g = mesh.geometry.clone();
+      g.applyMatrix4(mesh.matrixWorld);
+      geos.push(g);
+    }
+    const merged = mergeGeometriesSimple(geos);
+    for (const g of geos) g.dispose();
+    if (!merged) return;
+    const nm = new THREE.Mesh(merged, group.mat);
+    nm.castShadow = nm.receiveShadow = true;
+    nm.matrixAutoUpdate = true;
+    root.add(nm);
+    for (const mesh of group.items) { if (mesh.parent) mesh.parent.remove(mesh); }
+  });
+  // reset root world so later instances don't inherit baked offsets twice
+  root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1);
+  root.updateMatrixWorld(true);
+}
 
 
 const _gunBind = new THREE.Matrix4(), _gunM = new THREE.Matrix4(), _gunE = new THREE.Euler(), _gunQ = new THREE.Quaternion();
@@ -6131,7 +6190,7 @@ function plantTrap(type, x, z, byPlayer) {
   if (typeof UI !== 'undefined' && UI.ping) UI.ping(snap.x, snap.y, snap.z, byPlayer);
   sfx('uiClick', snap.x, snap.z, 0.8);
   if (type === 'smoke') {
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 6; i++) {
       const a = rnd() * TAU, rad = rnd() * tr.r * 0.85;
       fxSmoke(tr.x + Math.cos(a) * rad, tr.y + 0.15 + rnd() * 0.45, tr.z + Math.sin(a) * rad,
         rr(-0.22, 0.22), rr(0.4, 1.05), rr(-0.22, 0.22),
@@ -6152,16 +6211,43 @@ function trapRearmTime(t) {
   const cost = (t && t.def && t.def.cost) || 30;
   return 4.2 + 0.035 * cost;
 }
-function dimTrapMesh(root, on) {
-  if (!root) return;
-  root.traverse(o => {
+function ensureTrapDimMats(name) {
+  const src = name && ASSETS.lib[name];
+  if (!src) return null;
+  if (src.dimMap) return src.dimMap;
+  const map = new Map();
+  src.root.traverse(o => {
     if (!o.isMesh || !o.material) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
-      if (m.userData._op0 == null) m.userData._op0 = m.opacity != null ? m.opacity : 1;
-      m.transparent = true;
-      m.opacity = on ? Math.min(m.userData._op0, 0.5) : m.userData._op0;
-      m.depthWrite = !on && m.userData._op0 >= 0.99;
+      if (!m || map.has(m)) continue;
+      const d = m.clone();
+      const op0 = d.opacity != null ? d.opacity : 1;
+      d.transparent = true;
+      d.opacity = Math.min(op0, 0.5);
+      d.depthWrite = false;
+      d.needsUpdate = true;
+      map.set(m, d);
+    }
+  });
+  src.dimMap = map;
+  return map;
+}
+function dimTrapMesh(root, on) {
+  if (!root) return;
+  const name = root.userData && root.userData.assetName;
+  const map = ensureTrapDimMats(name);
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    if (on) {
+      if (o.userData._mat0) return;
+      o.userData._mat0 = o.material;
+      if (!map) return;
+      if (Array.isArray(o.material)) o.material = o.material.map(m => map.get(m) || m);
+      else o.material = map.get(o.material) || o.material;
+    } else if (o.userData._mat0) {
+      o.material = o.userData._mat0;
+      o.userData._mat0 = null;
     }
   });
 }
@@ -6198,6 +6284,24 @@ function retireTrap(t) { markSpent(t); }
 function tickTraps(dt) {
   const traps = G.traps;
   if (!traps || !traps.length) return;
+  const CELL = 4;
+  const bins = new Map();
+  for (const m of G.mons) {
+    if (m.dead || m.hp <= 0 || m.fly || !m.vis) continue;
+    const key = (Math.floor(m.x / CELL) + 512) + 1024 * (Math.floor(m.z / CELL) + 512);
+    let a = bins.get(key); if (!a) { a = []; bins.set(key, a); }
+    a.push(m);
+  }
+  const nearby = (x, z, r) => {
+    const out = [], pad = r + 1.25;
+    const x0 = Math.floor((x - pad) / CELL), x1 = Math.floor((x + pad) / CELL);
+    const z0 = Math.floor((z - pad) / CELL), z1 = Math.floor((z + pad) / CELL);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const a = bins.get((cx + 512) + 1024 * (cz + 512));
+      if (a) for (let i = 0; i < a.length; i++) out.push(a[i]);
+    }
+    return out;
+  };
   for (const t of traps) {
     if (t.spent) {
       t.rearmT = (t.rearmT == null ? trapRearmTime(t) : t.rearmT) - dt;
@@ -6209,8 +6313,11 @@ function tickTraps(dt) {
     if (t.type === 'smoke' && (t.armed || t.life > 0)) {
       t.age = (t.age || 0) + dt;
       if (t.life) t.life -= dt;
-      // Billboards that fit the dusk dither — no primitive gas mesh.
-      if (rnd() < 4.5 * dt + 0.2) {
+      // Throttled puffs — the cloud is a few billboards, not a particle storm.
+      t.puff = (t.puff || 0) + dt * 2.2;
+      if (typeof FX !== 'undefined' && FX.smokes && FX.smokes.length > 280) t.puff = Math.min(t.puff, 0.99);
+      while (t.puff >= 1) {
+        t.puff -= 1;
         const a = rnd() * TAU, rad = rnd() * t.r * 0.85;
         fxSmoke(t.x + Math.cos(a) * rad, t.y + 0.12 + rnd() * 0.25, t.z + Math.sin(a) * rad,
           rr(-0.2, 0.2), rr(0.45, 1.15), rr(-0.2, 0.2),
@@ -6221,7 +6328,8 @@ function tickTraps(dt) {
     }
     if (!t.armed) continue;
     t.cool = Math.max(0, t.cool - dt);
-    for (const m of G.mons) {
+    const near = nearby(t.x, t.z, t.r || 1);
+    for (const m of near) {
       if (m.dead || m.hp <= 0 || m.fly || !m.vis) continue;
       const d = Math.hypot(m.x - t.x, m.z - t.z);
       if (d > t.r + (m.rad || 0.3)) continue;
@@ -6275,6 +6383,90 @@ function aiPlaceTrap() {
     }
   }
   return false;
+}
+
+
+function compileTrapPasses() {
+  const r = R && R.renderer, M = R && R.mats;
+  if (!r || !R.fsScene || !R.fsCam || !R.fsMesh || !M) return;
+  const prev = r.getRenderTarget && r.getRenderTarget();
+  try {
+    if (M.atmo) { R.fsMesh.material = M.atmo; r.compile(R.fsScene, R.fsCam); }
+    if (M.dither) { R.fsMesh.material = M.dither; r.compile(R.fsScene, R.fsCam); }
+    if (M.up) { R.fsMesh.material = M.up; r.compile(R.fsScene, R.fsCam); }
+  } catch (e) {}
+  if (r.setRenderTarget) r.setRenderTarget(prev || null);
+}
+
+function warmTrapAssets() {
+  if (G._trapsWarmed || !R || !R.renderer || !R.scene || !R.cam) return;
+  ghostMaterials();
+  const B = G.B;
+  const wx = (B && B.beacon) ? B.beacon.x : 0;
+  const wy = (B && B.beacon) ? (B.beacon.y || 0) : 0;
+  const wz = (B && B.beacon) ? B.beacon.z : 0;
+  for (const type of TRAP_ORDER) {
+    const d = TRAP[type];
+    if (!d || !hasAsset(d.asset)) continue;
+    if (typeof bakeSharedMeshes === 'function' && ASSETS.lib[d.asset] && !ASSETS.lib[d.asset]._trapBaked) {
+      bakeSharedMeshes(ASSETS.lib[d.asset].root);
+      ASSETS.lib[d.asset]._trapBaked = true;
+    }
+    ensureTrapDimMats(d.asset);
+    const g = getTrapGhost(type);
+    if (g) {
+      paintGhost(g, true);
+      g.position.set(wx, wy, wz);
+      g.visible = true;
+      g.frustumCulled = false;
+    }
+  }
+  const placed = [];
+  for (const type of TRAP_ORDER) {
+    const d = TRAP[type];
+    if (!d || !hasAsset(d.asset)) continue;
+    const mesh = instanceAsset(d.asset, { scale: d.scale, lift: true });
+    if (!mesh) continue;
+    mesh.position.set(wx + 0.5, wy, wz + 0.5);
+    mesh.visible = true;
+    mesh.frustumCulled = false;
+    R.scene.add(mesh);
+    placed.push(mesh);
+  }
+  const compileScene = () => {
+    try { R.renderer.compile(R.scene, R.cam); } catch (e) {}
+    compileTrapPasses();
+    try { if (typeof renderFrame === 'function') renderFrame(); } catch (e) {}
+  };
+  compileScene();
+  // Transparent dim variants (separate materials, not a mutate of the shared set).
+  for (const mesh of placed) dimTrapMesh(mesh, true);
+  for (const type of TRAP_ORDER) {
+    const g = _ghostPool[type];
+    if (g) paintGhost(g, false);
+  }
+  compileScene();
+  // Trigger FX + cooldown bar so those programs/UI paths are hot.
+  if (typeof fxExplosion === 'function') fxExplosion(wx, wy + 0.4, wz, 0.7);
+  if (typeof fxSparks === 'function') fxSparks(wx, wy + 0.3, wz, 8, 3, 2, 1.2, 0.4, { size: 0.05 });
+  if (typeof fxDust === 'function') fxDust(wx, wy, wz, 5, 0.5, { speed: 1 });
+  if (typeof fxSmoke === 'function') {
+    for (let i = 0; i < 6; i++) fxSmoke(wx, wy + 0.2, wz, 0, 0.5, 0, 1.1, 0.8, 1.2, 0.5, 0.45, 0.35, 0.55, { drag: 1.4, rise: 0.5 });
+  }
+  if (typeof updateFX === 'function') updateFX(0.016, 0);
+  if (typeof endFX === 'function') endFX();
+  if (G.hbars) G.hbars.push({ x: wx, y: wy + 0.55, z: wz, f: 0.45, trapCd: true });
+  try { if (typeof UI !== 'undefined' && UI.draw) UI.draw(); } catch (e) {}
+  compileScene();
+  for (const mesh of placed) { if (mesh.parent) mesh.parent.remove(mesh); }
+  for (const type of TRAP_ORDER) {
+    const g = _ghostPool[type];
+    if (g) { paintGhost(g, true); g.visible = false; g.frustumCulled = true; }
+  }
+  if (typeof clearFX === 'function') clearFX();
+  if (G.hbars) G.hbars.length = 0;
+  clearTrapGhost();
+  G._trapsWarmed = true;
 }
 
 function placeRoadHazards(B) { initBoardTraps(B); }
@@ -8791,21 +8983,18 @@ function towerMaxHp(kind, lvl) {
 }
 function repairCost(t) {
   if (!t || !t.maxHp) return 0;
-  return Math.max(8, Math.round((1 - t.hp / t.maxHp) * t.spent * 0.42));
+  return Math.max(4, Math.round((1 - t.hp / t.maxHp) * t.spent * 0.22));
 }
 function repairTime(t) {
-  return 1.6 + 2.6 * (1 - t.hp / Math.max(1, t.maxHp));
+  return 1.0 + 1.6 * (1 - t.hp / Math.max(1, t.maxHp));
 }
 function enemyVsTowerMul() {
   const w = typeof waveNumber === 'function' ? waveNumber() : 1;
-  if (w <= 1) return 0.42;
-  if (w <= 2) return 0.55;
-  if (w <= 3) return 0.68;
-  if (w <= 4) return 0.82;
-  if (w <= 5) return 0.95;
-  if (w <= 7) return 1.18;
-  if (w <= 10) return 1.35;
-  return 1.48;
+  if (w <= 3) return 0.55;
+  if (w <= 8) return 0.70;
+  if (w <= 15) return 0.82;
+  if (w <= 30) return 0.92;
+  return 1.0;
 }
 function hitTower(t, dmg, kind, src) {
   if (!t || !t.alive || t.state === 'wrecked' || t.state === 'build') return false;
@@ -10024,21 +10213,10 @@ function waveMenu(k, level) {
 }
 function bossType() { const b = G.B.bio.boss; return b[Math.floor(G.level / BIOMES.length) % b.length]; }
 function buildWave(k, level) {
-  const q = [], boss = k === 5;
-  // Sector 1 stays softer so forward towers can live a wave or two; later sectors push harder so a neglected AI still falls around 6-10.
-  let budget, hpMul;
-  if (level <= 0) {
-    budget = (28 + 19 * (k - 1)) * 0.78 * G.press * (boss ? .62 : 1);
-    hpMul = (1 + .07 * (k - 1)) * 1.0 * (.85 + .15 * G.press);
-  } else if (level === 1) {
-    // Sector 2 is the neglected-AI filter: 5 pads, no repair, no L2 should fail around 6-10.
-    budget = (70 + 44 * (k - 1)) * G.press * (boss ? .9 : 1);
-    hpMul = (1 + .26 * (k - 1)) * 1.50 * (.85 + .15 * G.press);
-  } else {
-    // Later sectors climb, but a repaired L2 grid can still hold through 15+.
-    budget = (54 + 28 * (k - 1)) * (1 + .20 * level) * G.press * (boss ? .8 : 1);
-    hpMul = (1 + .15 * (k - 1)) * (1 + .26 * level) * (.85 + .15 * G.press);
-  }
+  const q = [], boss = k === 5, lv = 1 + .25 * level;
+  // Original Cinderwatch budget / HP curve (same k-within-sector + level growth).
+  let budget = (34 + 25 * (k - 1)) * lv * G.press * (boss ? .7 : 1);
+  const hpMul = (1 + .13 * (k - 1)) * (1 + .27 * level) * (.85 + .15 * G.press);
   let heavy = 0, air = budget * .42;
   const menu = waveMenu(k, level), tot = menu.reduce((a, b) => a + b[1], 0);
   let t = .6;
@@ -10049,12 +10227,8 @@ function buildWave(k, level) {
       { t: 0.95, type: 'riot', n: 1 },
     ];
     if (level >= 1) {
-      escorts.push({ t: 0.95, type: 'riot', n: 1 });
       escorts.push({ t: 1.5, type: 'rpg', n: 1 });
-      escorts.push({ t: 2.0, type: 'bombbot', n: 1 });
-      escorts.push({ t: 1.8, type: 'carrier', n: 1 });
-      escorts.push({ t: 0.7, type: 'technical', n: 1 });
-      if (bossType() !== 'dozerboss') escorts.push({ t: 2.8, type: 'dozer', n: 1 });
+      if (level >= 2) escorts.push({ t: 2.0, type: 'bombbot', n: 1 });
     }
     for (const e of escorts) {
       if (!MON[e.type]) continue;
@@ -10089,10 +10263,12 @@ function startWave() {
 }
 function endWave() {
   const l = G.waveLeaks;
-  if (l === 0) G.press *= 1.10; else if (l >= 6) G.press *= .8; else if (l >= 3) G.press *= .9;
+  if (l === 0) G.press *= 1.17; else if (l >= 6) G.press *= .8; else if (l >= 3) G.press *= .9;
   if (G.lives <= 6) G.press *= .9;
   G.press = clamp(G.press, .6, 2.2);
-  G.gold += 24 + 9 * G.k + 10 * G.level;
+  const clear = 24 + 9 * G.k + 10 * G.level;
+  const interest = Math.min(80, Math.round(G.gold * 0.05));
+  G.gold += clear + interest;
 }
 function updateWaves(dt) {
   if (G.phase !== 'play') return;
@@ -10153,7 +10329,7 @@ function aiThink(dt) {
     AI.hintAt = G.t;
     if (typeof UI !== 'undefined' && UI.banner) UI.banner('Towers damaged, take command to repair.', 3.2, false);
   }
-  AI.think -= dt; if (AI.think > 0) return; AI.think = 1.15;
+  AI.think -= dt; if (AI.think > 0) return; AI.think = 1.65;
   const B = G.B, towers = G.towers.filter(t => t.alive && t.state !== 'wrecked'), empty = B.pads.filter(p => !p.tower), N = towers.length;
   const AI_MAX_PADS = 5;
   const cnt = { archer: 0, gun: 0, bombard: 0, flame: 0, spire: 0 }; for (const t of towers) cnt[t.kind] = (cnt[t.kind] || 0) + 1;
@@ -10197,7 +10373,7 @@ function aiThink(dt) {
   if (!opts.length) { if (typeof aiPlaceTrap === 'function') aiPlaceTrap(); return; }
   opts.sort((a, b) => b.sc - a.sc);
   let pick = opts[0];
-  const reserve = waveNumber() >= 4 ? 40 : 25;
+  const reserve = waveNumber() >= 4 ? 45 : 25;
   if (pick.cost > G.gold - reserve) {
     AI.wait += .5;
     const aff = opts.find(o => o.cost <= G.gold - reserve && o.sc > pick.sc * (AI.wait > 9 ? .45 : .8));
@@ -10205,8 +10381,9 @@ function aiThink(dt) {
   }
   AI.wait = 0;
   if (pick.act === 'build') buildTower(pick.pad, pick.kind, false); else upgradeTower(pick.t, false);
-  AI.think = N < 3 ? .12 : .8;
-  if (G.gold > 40 && (N >= 1 || G.k >= 1) && typeof aiPlaceTrap === 'function' && rnd() < 0.45) aiPlaceTrap();
+  // Autopilot is slower than a human: fast enough to plant a first line, then lag on rebuilds and never reach L2.
+  AI.think = N < 4 ? 0.18 : 1.7;
+  if (G.gold > 40 && (N >= 1 || G.k >= 1) && typeof aiPlaceTrap === 'function' && rnd() < 0.22) aiPlaceTrap();
 }
 
 const GP = { think: 0 };
@@ -10325,9 +10502,9 @@ function activateBoard(B, lit) {
 }
 function beginBattle(first) {
   const B = G.B;
-  G.lives = G.maxLives; G.unlockAt = G.level * 5 + (G.level === 0 ? 1 : 0); G.gold = 300 + 80 * G.level; G.bountyMul = 1 + .18 * G.level; G.dmgMul = 0.95 + 0.14 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
+  G.lives = G.maxLives; G.unlockAt = G.level * 5 + (G.level === 0 ? 1 : 0); G.gold = 300 + 80 * G.level; G.bountyMul = 1 + .18 * G.level; G.dmgMul = 1.55 + .2 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
   const n = 4 + Math.min(3, G.level);
-  for (let i = 0; i < n; i++) spawnMonster(i === n - 1 && G.level > 0 ? 'knight' : 'skel', { s: B.cave.s + 2.2 + i * 1.15, lat: rr(-.7, .7), hpMul: 1 + .22 * G.level });
+  for (let i = 0; i < n; i++) spawnMonster((i === n - 1 && G.level > 0) ? (MON.knight ? 'knight' : 'riot') : 'skel', { s: B.cave.s + 2.2 + i * 1.15, lat: rr(-.7, .7), hpMul: 1 + .22 * G.level });
   G.phase = 'play'; G.phaseT = 0;
 }
 function updatePhase(dt) {
@@ -12473,6 +12650,8 @@ function boot() {
   const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
   R.scene.add(B.group); activateBoard(B, true);
   beginBattle(true);
+  applyCamera();
+  if (typeof warmTrapAssets === 'function') warmTrapAssets();
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
@@ -12626,30 +12805,32 @@ function boot() {
 
   window.__cw.aiUntilDefeat = function (maxWave, maxSec) {
     UI.manual = false; UI.menu = null; UI.trapArmed = null;
-    maxWave = maxWave || 16; maxSec = maxSec || 900;
-    let ticks = 0, tAcc = 0, lastW = waveNumber();
+    maxWave = maxWave || 30; maxSec = maxSec || 2400;
+    let ticks = 0, tAcc = 0, lastW = waveNumber(), goldMin = G.gold | 0;
     const log = [];
-    while (G.phase !== 'defeat' && tAcc < maxSec && ticks < 80000) {
+    while (G.phase !== 'defeat' && tAcc < maxSec && ticks < 120000) {
       step(1 / 20); tAcc += 1 / 20; ticks++;
+      if ((G.gold | 0) < goldMin) goldMin = G.gold | 0;
       const w = waveNumber();
       if (w !== lastW) { log.push({ w: lastW, lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, phase: G.phase }); lastW = w; }
       if (w > maxWave && G.phase === 'play' && !G.spawning && !G.mons.some(m => !m.dead)) break;
     }
-    return { phase: G.phase, wave: waveNumber(), lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, ticks, tAcc, log, levels: G.level };
+    return { phase: G.phase, wave: waveNumber(), lives: G.lives, gold: G.gold | 0, goldMin, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, ticks, tAcc, log, levels: G.level };
   };
   window.__cw.goodPlayerUntil = function (maxWave, maxSec) {
     UI.manual = true; UI.menu = null; UI.trapArmed = null;
-    maxWave = maxWave || 16; maxSec = maxSec || 900;
-    let ticks = 0, tAcc = 0, lastW = waveNumber();
+    maxWave = maxWave || 55; maxSec = maxSec || 4000;
+    let ticks = 0, tAcc = 0, lastW = waveNumber(), goldMin = G.gold | 0;
     const log = [];
-    while (G.phase !== 'defeat' && tAcc < maxSec && ticks < 80000) {
+    while (G.phase !== 'defeat' && tAcc < maxSec && ticks < 160000) {
       if (typeof goodPlayerThink === 'function') goodPlayerThink(1 / 20);
       step(1 / 20); tAcc += 1 / 20; ticks++;
+      if ((G.gold | 0) < goldMin) goldMin = G.gold | 0;
       const w = waveNumber();
       if (w !== lastW) { log.push({ w: lastW, lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, phase: G.phase }); lastW = w; }
       if (w > maxWave && G.phase === 'play' && !G.spawning && !G.mons.some(m => !m.dead)) break;
     }
-    return { phase: G.phase, wave: waveNumber(), lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, ticks, tAcc, log, levels: G.level };
+    return { phase: G.phase, wave: waveNumber(), lives: G.lives, gold: G.gold | 0, goldMin, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, ticks, tAcc, log, levels: G.level };
   };
 
   if (HASH.k) G.k = +HASH.k;

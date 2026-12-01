@@ -6493,9 +6493,63 @@ const BIOMES = [
     mobs: { skel: 2.2, ghoul: 1.8, bomber: 1.3, technical: 1.6, bombbot: 1.7, rpg: 1.4, drone: 1.5, dozer: 1.2, riot: 1.5, carrier: 1.15 }, early: { ghoul: 2, bomber: 4, technical: 3, bombbot: 3, rpg: 4, drone: 4, dozer: 5, riot: 5, carrier: 6 }, boss: ['guntruck', 'dozerboss'], tints: {}, wispHex: 0xffc060,
     trees: [['tree', 8, 2.4, 4.2]], stumps: 5, rocks: 64, tufts: 180, webs: 0,
   },
+  {
+    key: 'frost', name: 'Snowy Outpost',
+    col: {
+      stone: 0x6f7b90, stoneD: 0x454e60, stoneL: 0x9aa7b8, earth: 0x4b4a50, earthD: 0x2f3038,
+      grass: 0x5a6068, grassD: 0x40454e, moss: 0x55606a, road: 0x7a808c, roadD: 0x555a66, mud: 0x3a3e48,
+      bark: 0x2e2a2a, tuftA: 0x6f7a80, tuftB: 0xa9b4bc, leaf: 0x1d382f, leafL: 0x2c4f42,
+      clothT: 0x5a6878, clothB: 0x2a3c58, clothR: 0x6a3038, sand: 0xc8d4e0,
+    },
+    strata: [0x7d8aa0, 0x3a4254, 0x5d6678, 0x9fb4c8, 0x4b5468, 0x6a7890, 0xb8cadb, 0x475062],
+    hemi: [0x86a8e0, 0x323c50, 1.05], moon: [0xc6dcff, 1.28], fill: [0x5f7fb4, .30], moonPos: [16, 42, -34],
+    clear: [.018, .028, .048], mistAmb: [.12, .16, .24], mist: [-.22, .58, .72, .16], sky: [.04, .06, .10], lift: [.018, .028, .046], sat: .88, expo: .88, sprAmb: [.12, .15, .20],
+    cover: [1, .5, .34, .8], coverCol: [.62, .68, .78], coverP: [.74, .85, .32, 0],
+    wat: [1, 0, .3, .35], watA: [.04, .08, .13], watB: [.42, .50, .60], fall: [1, 0, .96, 0], fallA: [.12, .20, .30], fallB: [.48, .60, .74], spray: 'none',
+    relief: [1.5, .4, 1.15, 0], puddles: 8, ponds: 2, sway: .8, wind: 1.25, beacon: .8,
+    wx: { n: [.68, .16], velA: [.55, -1.5, .3], swayA: [.28, 1.1], sizeA: [.055, .1], colA: [1, 1.05, 1.15, 1], alA: [.95, 0, .12], yA: [-3, 15], velB: [2.6, -1.1, 1.3], swayB: [.5, 1.6], sizeB: [.035, .06], colB: [.95, 1, 1.1, 1], alB: [.6, 0, .5], yB: [-2, 9], amb: [.4, .48, .62] },
+    mobs: { skel: 2.2, ghoul: 1.8, bomber: 1.3, technical: 1.6, bombbot: 1.7, rpg: 1.4, drone: 1.5, dozer: 1.2, riot: 1.5, carrier: 1.15 }, early: { ghoul: 2, bomber: 4, technical: 3, bombbot: 3, rpg: 4, drone: 4, dozer: 5, riot: 5, carrier: 6 }, boss: ['guntruck', 'dozerboss'], tints: {}, wispHex: 0x80c0ff,
+    trees: [['pine', 17, 2.8, 5.4], ['tree', 4, 2.6, 4.2]], stumps: 4, rocks: 52, tufts: 110, webs: 0,
+  },
+  {
+    key: 'ruin', name: 'Ruined Town',
+    col: {
+      stone: 0x6a6668, stoneD: 0x3e3a3c, stoneL: 0x8e888a, earth: 0x4a4444, earthD: 0x2c2626,
+      grass: 0x4a423c, grassD: 0x322c28, moss: 0x3a3634, road: 0x5a5654, roadD: 0x3a3634, mud: 0x2a2422,
+      bark: 0x201c1a, tuftA: 0x3a322c, tuftB: 0x6a4a30, leaf: 0x2a2824, leafL: 0x3a3830,
+      clothT: 0x4a4038, clothB: 0x2a2830, clothR: 0x6a2c22, sand: 0x6a6460,
+    },
+    strata: [0x5a5658, 0x2c2a2c, 0x4a3a36, 0x6e6a6c, 0x3a2a26, 0x4a4648, 0x7a7476, 0x322422],
+    hemi: [0x6a5a70, 0x1c1210, 1.02], moon: [0xc8b8c0, 1.12], fill: [0xc05028, .20], moonPos: [18, 28, -30],
+    clear: [.016, .008, .010], mistAmb: [.11, .06, .05], mist: [-.20, .52, .82, .16], sky: [.04, .016, .014], lift: [.024, .012, .012], sat: .94, expo: .96, sprAmb: [.10, .05, .04],
+    cover: [.8, .74, 1.0, .55], coverCol: [.12, .10, .10], coverP: [.95, .4, .35, 0],
+    wat: [0, 1, 1, 0], watA: [.04, .04, .04], watB: [.12, .10, .10], fall: [0, 1, 0, 0], fallA: [.06, .05, .05], fallB: [.16, .12, .10], spray: 'none',
+    relief: [1.15, .35, .75, 0], puddles: 6, ponds: 0, sway: .7, wind: .85,
+    wx: { n: [.28, .14], velA: [.22, -.38, .12], swayA: [.45, .7], sizeA: [.035, .07], colA: [.32, .30, .30, 1], alA: [.8, 0, 0], yA: [-3, 14], velB: [.16, .9, .1], swayB: [.7, .9], sizeB: [.03, .05], colB: [2.4, .85, .16, 0], alB: [1, 2.0, .28], yB: [-1, 8], amb: [.42, .22, .16] },
+    mobs: { skel: 2.2, ghoul: 1.8, bomber: 1.3, technical: 1.6, bombbot: 1.7, rpg: 1.4, drone: 1.5, dozer: 1.2, riot: 1.5, carrier: 1.15 }, early: { ghoul: 2, bomber: 4, technical: 3, bombbot: 3, rpg: 4, drone: 4, dozer: 5, riot: 5, carrier: 6 }, boss: ['guntruck', 'dozerboss'], tints: {}, wispHex: 0xff8030,
+    trees: [['charred', 7, 2.4, 4.2], ['deadTree', 5, 2.2, 3.6]], stumps: 6, rocks: 56, tufts: 50, webs: 0,
+  },
+  {
+    key: 'fen', name: 'Swamp Delta',
+    col: {
+      stone: 0x5c6858, stoneD: 0x384234, stoneL: 0x84907a, earth: 0x3b3a28, earthD: 0x24261a,
+      grass: 0x40582c, grassD: 0x2c3e22, moss: 0x4c682e, road: 0x6c6a56, roadD: 0x48483a, mud: 0x2a281c,
+      bark: 0x2c2820, tuftA: 0x486a30, tuftB: 0x7a8a40, leaf: 0x2a4626, leafL: 0x4c6c34,
+      clothT: 0x3a5840, clothB: 0x1c3a38, clothR: 0x5a2c24, sand: 0x6a6848,
+    },
+    strata: [0x5a5a40, 0x2c3226, 0x4a4030, 0x66705a, 0x3a3020, 0x44503a, 0x777a5c, 0x33382a],
+    hemi: [0x4f9482, 0x1a2218, 1.00], moon: [0xa6e6c4, 1.22], fill: [0x2f6f66, .30], moonPos: [10, 46, -32],
+    clear: [.010, .020, .016], mistAmb: [.05, .12, .09], mist: [-.08, .68, 1.15, .18], sky: [.022, .055, .040], lift: [.010, .024, .018], sat: .93, expo: 1.00, sprAmb: [.05, .10, .08],
+    cover: [.85, .8, 1.1, .55], coverCol: [.075, .125, .05], coverP: [.92, .3, .4, 0],
+    wat: [3, .3, .55, 0], watA: [.014, .030, .016], watB: [.10, .20, .06], fall: [0, .8, .9, 0], fallA: [.016, .034, .018], fallB: [.17, .27, .18], spray: 'water',
+    relief: [1.0, .3, .7, 0], puddles: 15, ponds: 4, sway: .6, wind: .7,
+    wx: { n: [.05, .10], velA: [.12, .02, .08], swayA: [1.3, .45], sizeA: [.05, .085], colA: [1.3, 1.9, .4, 0], alA: [1, 1.3, 0], yA: [.3, 3.4], velB: [.2, -.07, .12], swayB: [.6, .4], sizeB: [.03, .05], colB: [.7, .95, .7, 1], alB: [.5, 0, 0], yB: [-1, 7], amb: [.09, .2, .15] },
+    mobs: { skel: 2.2, ghoul: 1.8, bomber: 1.3, technical: 1.6, bombbot: 1.7, rpg: 1.4, drone: 1.5, dozer: 1.2, riot: 1.5, carrier: 1.15 }, early: { ghoul: 2, bomber: 4, technical: 3, bombbot: 3, rpg: 4, drone: 4, dozer: 5, riot: 5, carrier: 6 }, boss: ['guntruck', 'dozerboss'], tints: {}, wispHex: 0x70ffa0,
+    trees: [['willow', 8, 3.0, 4.6], ['deadTree', 8, 2.2, 3.8], ['charred', 3, 2.4, 3.6]], stumps: 8, rocks: 36, tufts: 360, webs: 0,
+  },
 ];
 const BIOME = { start: 0 };
-function biomeFor(index) { return BIOMES[((BIOME.start + index) % BIOMES.length + BIOMES.length) % BIOMES.length]; }
+function biomeFor(index) { const n = BIOMES.length; return BIOMES[((BIOME.start + (index | 0)) % n + n) % n]; }
 function applyBiomePalette(b) { Object.assign(COL, COL0); for (const k in b.col) COL[k] = C(b.col[k]); }
 
 const LOOK = { cur: null, to: null, bio: null };
@@ -6540,6 +6594,28 @@ function updateBiomeLook(dt) {
   const k = 1 - Math.exp(-dt * 1.6), a = LOOK.cur, b = LOOK.to;
   for (const key in a) { const x = a[key], y = b[key]; for (let i = 0; i < x.length; i++) x[i] += (y[i] - x[i]) * k; }
   applyLook(a); WX.fade = Math.min(1, WX.fade + dt * .5); WX.u.uFade.value = WX.fade;
+}
+
+function currentBiomeIndex() {
+  const n = BIOMES.length, idx = Math.max(0, (G && G.level) ? (G.level | 0) : 0);
+  return ((BIOME.start + idx) % n + n) % n;
+}
+function canPickStartBiome() {
+  return !!(G && G.phase === 'play' && G.level === 0 && G.k === 0 && !G.spawning && !G.bossWave);
+}
+function warmBiomeLooks() {
+  if (!R || !R.renderer || !R.scene || !R.cam) return;
+  const held = G && G.B;
+  for (const b of BIOMES) {
+    try {
+      setBiomeLook({ bio: b, mirrored: false }, true);
+      if (WX && WX.u) { WX.fade = 1; WX.u.uFade.value = 1; }
+      R.renderer.compile(R.scene, R.cam);
+      if (typeof compileTrapPasses === 'function') compileTrapPasses();
+      if (typeof renderFrame === 'function') renderFrame();
+    } catch (e) {}
+  }
+  if (held) setBiomeLook(held, true);
 }
 
 
@@ -7568,9 +7644,14 @@ function scatterProps(B) {
   }
   for (let k = 0; k < 6; k++) { const x = B.lay.cave.x + rng.range(1.8, 7), z = B.zc + rng.sign() * rng.range(1.9, 5); if (free(x, z, .4, .2)) drop(T => { PROP.crate(T, 0, 0, 0, .45, rng, rng()); }, .4, { at: [x, z], ao: null }); }
   for (let k = 0; k < 3; k++) drop(T => PROP.cairn(T, rng), .5, {});
-  BIOME_DRESS[bio.key]({ B, rng, drop, find, beside, free, at, H, placed, slope });
+  if (BIOME_DRESS[bio.key]) BIOME_DRESS[bio.key]({ B, rng, drop, find, beside, free, at, H, placed, slope });
+  if (bio.key === 'ruin') {
+    scatterOurProps(B, { rng, find, beside, placed, heavy: true });
+  } else if (bio.key === 'frost') {
+    scatterOurProps(B, { rng, find, beside, placed, light: true });
+  }
   const trees = [];
-  for (const [kind, cnt, h0, h1] of bio.trees) for (let k = 0; k < cnt; k++) { const h = rng.range(h0, h1), p = drop(T => PROP[kind](T, rng, h), kind === 'tree' || kind === 'charred' ? .55 : .8, { far: 1.0, water: kind === 'palm' && k < 6 ? 5.5 : 0 }); if (p && kind === 'tree') trees.push([p, h]); }
+  for (const [kind, cnt, h0, h1] of bio.trees) for (let k = 0; k < cnt; k++) { const h = rng.range(h0, h1), p = drop(T => PROP[kind](T, rng, h), kind === 'tree' || kind === 'charred' || kind === 'deadTree' ? .55 : .8, { far: 1.0, water: kind === 'palm' && k < 6 ? 5.5 : 0 }); if (p && kind === 'tree') trees.push([p, h]); }
   for (let k = 0; k < bio.webs && k < trees.length; k++) {
     const [p, h] = trees[k], y = H(p[0], p[1]), a = rng() * TAU, T = new Soup();
     PROP.web(T, [0, h * .42, 0], [Math.cos(a) * .9, h * .55, Math.sin(a) * .9], [Math.cos(a) * .7, h * .18, Math.sin(a) * .7]);
@@ -7601,6 +7682,14 @@ function scatterOurProps(B, ctx) {
     placed.push([p[0], p[1], r]);
     return p;
   };
+  if (ctx.light) {
+    plant('SANDBAGS', 0.9, { s: rng.range(0.7, 1), far: 1.2 });
+    plant('SANDBAGS', 0.9, { s: rng.range(0.7, 1), far: 1.2 });
+    plant('SENTRY', 0.8, { s: 1, far: 2.4 });
+    plant('LANTERN', 0.4, { s: 1, far: 1.8 });
+    plant('BARREL', 0.4, { s: 1, far: 0.8 });
+    return;
+  }
   for (let k = 0; k < 5; k++) plant('HEDGEHOG', 0.85, { s: rng.range(0.55, 0.85), far: 0.9 });
   for (let k = 0; k < 4; k++) {
     const p = beside(8, B.L - 6, 1.05, 1.1);
@@ -7616,6 +7705,12 @@ function scatterOurProps(B, ctx) {
   plant('ROAD_BOOM', 1.2, { s: 0.9, far: 2.0 });
   plant('SENTRY', 0.8, { s: 1, far: 2.4 });
   plant('LANTERN', 0.4, { s: 1, far: 1.8 });
+  if (ctx.heavy) {
+    for (let k = 0; k < 2; k++) plant('CONTAINER', 1.8, { s: 1, far: 2.4 });
+    plant('LANTERN', 0.4, { s: 1, far: 1.8 });
+    plant('SENTRY', 0.8, { s: 1, far: 2.4 });
+    for (let k = 0; k < 3; k++) plant('BARREL', 0.4, { s: 1, far: 0.8 });
+  }
 }
 
 
@@ -7743,6 +7838,47 @@ Object.assign(PROP, {
   crystal(S, rng, col, emis) {
     for (let k = 0, n = rng.int(3, 6); k < n; k++) { const hh = rng.range(.3, .9) * (k ? .7 : 1.25), a = rng() * TAU, d = k ? rng.range(.12, .32) : 0; S.add(gOct(), { s: [hh * .22, hh, hh * .22], p: [Math.cos(a) * d, hh * .5, Math.sin(a) * d], r: [rng.range(-.4, .4), rng() * TAU, rng.range(-.4, .4)], c: mulC(col, .8 + .4 * rng()), rough: .12, emis }); }
   },
+  deadTree(S, rng, h) {
+    const bark = mulC(COL.bark, .5 + .25 * rng());
+    let p = [0, -.1, 0], d = [rng.range(-.18, .18), 1, rng.range(-.18, .18)], r = h * .048;
+    const dl0 = Math.hypot(d[0], d[1], d[2]); d = d.map(v => v / dl0);
+    for (let k = 0; k < 5; k++) {
+      const l = h * rng.range(.14, .2), q = [p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l];
+      S.seg(p, q, r, r * .78, bark, { l: L_WOOD, n: 6 }); p = q; r *= .78;
+      d = [d[0] + rng.range(-.35, .35), 1, d[2] + rng.range(-.35, .35)]; const dl = Math.hypot(d[0], d[1], d[2]); d = d.map(v => v / dl);
+    }
+    for (let k = 0; k < 7; k++) {
+      const y = h * rng.range(.32, .92), a = rng() * TAU, len = h * rng.range(.16, .42), up = rng.range(-.25, .45);
+      S.seg([0, y, 0], [Math.cos(a) * len, y + len * up, Math.sin(a) * len], h * .014, h * .005, bark, { l: L_WOOD, n: 4, sway: .06 });
+    }
+  },
+  wreckedCar(S, rng) {
+    const rust = mixC(C(0x3a2a22), C(0x6a3a28), rng()), burnt = mixC(C(0x1a1614), C(0x2c221c), rng());
+    const tilt = rng.range(-.22, .38), yaw = rng.range(-.18, .18), roll = rng.range(-.14, .18), rot = [tilt, yaw, roll];
+    S.box(2.15, .42, 1.02, 0, .38, 0, burnt, { l: L_METAL, r: rot });
+    S.box(.88, .5, .92, -.22, .78, 0, rust, { l: L_METAL, r: rot });
+    S.box(.04, .26, .72, .24, .76, 0, COL.black, { l: L_METAL, r: rot, jit: 0 });
+    for (const [x, z] of [[-.72, .52], [.72, .52], [-.72, -.52], [.72, -.52]]) {
+      if (rng() < .18) continue;
+      S.cyl(.22, .14, x, .22, z, COL.black, { n: 7, l: L_METAL, r: [HPI, 0, 0] });
+    }
+    if (rng() < .65) S.box(.55, .06, .7, .72, .55, rng.range(-.12, .2), rust, { l: L_METAL, r: [tilt + .45, yaw, .3] });
+    if (rng() < .4) S.box(.3, .08, .35, rng.range(-.4, .8), .18, rng.range(-.7, .7), mixC(rust, COL.ash, rng()), { l: L_METAL, r: [rng(), rng() * 3, rng()] });
+  },
+  rubble(S, rng) {
+    for (let k = 0, n = rng.int(5, 9); k < n; k++) {
+      const a = rng() * TAU, d = rng.range(0, .75), r = rng.range(.16, .42), c = mixC(COL.stoneD, COL.stone, rng());
+      S.box(r * rng.range(.8, 1.6), r * rng.range(.35, .9), r * rng.range(.8, 1.4), Math.cos(a) * d, r * .22, Math.sin(a) * d, c, { l: L_MASON, r: [rng() * .7, rng() * 3, rng() * .7] });
+    }
+  },
+  ruinStub(S, rng) {
+    const h = rng.range(1.6, 2.9), w = rng.range(1.6, 2.7), d = rng.range(1.15, 1.85), c = mixC(COL.stoneD, COL.stone, rng());
+    S.box(w, h, .28, 0, h / 2, -d / 2, c, { l: L_MASON });
+    S.box(.28, h * rng.range(.5, 1), d, -w / 2, h * rng.range(.25, .5), 0, mixC(COL.stoneD, COL.stone, rng()), { l: L_MASON });
+    for (let i = 0; i < 4; i++) S.box(w * rng.range(.14, .3), rng.range(.12, .42), .28, -w / 2 + (i + .5) * w / 4, h + .08, -d / 2, mixC(COL.stone, COL.stoneL, rng()), { l: L_MASON });
+    if (h > 1.7) S.box(.36, .5, .3, rng.range(-.3, .3), h * .55, -d / 2, COL.black, { jit: 0 });
+    for (let k = 0; k < 4; k++) { const a = rng() * TAU, rr = rng.range(.2, .45); S.box(rr, rr * .5, rr, Math.cos(a) * .8, rr * .2, Math.sin(a) * .8, mixC(COL.stoneD, COL.stone, rng()), { l: L_MASON, r: [rng() * .5, rng() * 3, rng() * .5] }); }
+  },
 });
 
 const BIOME_DRESS = {
@@ -7785,6 +7921,21 @@ const BIOME_DRESS = {
     for (let k = 0; k < 8; k++) drop(T => PROP.cactus(T, rng), .4, { far: .9 });
     for (let k = 0; k < 5; k++) { const hh = rng.range(2.0, 4.2); drop(T => PROP.spire(T, rng, hh, cols), hh * .28, { far: 1.6, steep: true }); }
     for (let k = 0; k < 2; k++) drop(T => { PROP.crate(T, 0, 0, 0, .5, rng, rng()); if (rng() < .55) PROP.barrel(T, .55, 0, .1, .95, rng); }, .6, { far: 1.4 });
+  },
+  ruin(X) {
+    const { B, rng, drop } = X;
+    for (let k = 0; k < 4; k++) drop(T => PROP.wreckedCar(T, rng), 1.2, { far: 1.8 });
+    for (let k = 0; k < 2; k++) {
+      const p = drop(T => PROP.wreckedCar(T, rng), 1.2, { far: 2.0 });
+      if (p) {
+        B.fires.push({ x: p[0], y: X.H(p[0], p[1]) + .15, z: p[1], size: .28, fx: { layers: 1, smoke: 1.15, embers: .95, glow: .35 } });
+        B.env.push({ x: p[0], y: X.H(p[0], p[1]) + .55, z: p[1], c: 0xff6a28, I: 8, d: 6, flick: 1 });
+      }
+    }
+    for (let k = 0; k < 8; k++) drop(T => PROP.rubble(T, rng), .7, { far: 1.0, steep: true });
+    for (let k = 0; k < 5; k++) drop(T => PROP.ruinStub(T, rng), 1.45, { far: 2.0 });
+    for (let k = 0; k < 3; k++) { const len = rng.range(3.5, 6); drop(T => PROP.wallRun(T, rng, len, rng.range(1.2, 2.2)), len * .5, { far: 1.8 }); }
+    drop(T => PROP.towerRuin(T, rng), 2.9, { far: 3.6 });
   },
   dunes(X) {
     const { B, rng, drop } = X, cols = B.bio.strata.map(h => C(h));
@@ -10290,7 +10441,7 @@ function updateWaves(dt) {
     G.clearT += dt;
     if (!G.mons.some(m => !m.dead) || G.clearT > 40) { setPhase('clear'); }
   } else {
-    G.nextIn -= dt;
+    if (!(typeof canPickStartBiome === 'function' && canPickStartBiome() && UI && UI.titleT < 14)) G.nextIn -= dt;
     if (G.nextIn <= 0) startWave();
   }
   if (G.lives <= 0 && G.phase === 'play') setPhase('defeat');
@@ -10484,11 +10635,12 @@ function startCrumble() {
 function startRise() {
   if (G.B) { for (const t of G.towers) { t.clearModel(false); } G.towers.length = 0; clearDebris(); disposeBoard(G.B); }
   for (let i = 0; i < LT.emitters.length; i++) LT.emitters[i] = null;
-  const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
+  const B = G.B = buildBoard(G.boardSeed++, G.level);
+  G.boardIndex = G.level + 1;
   R.scene.add(B.group); activateBoard(B, false);
   setBoardCasting(B, true);
   for (const p of B.pieces) { p.t = 0; p.delay = sat((p.cx + p.cz + 36) / 72) * 1.7 + rnd() * .25 + (p.kind === 'chunk' ? 0 : 2.0 + rnd() * .3); p.mesh.visible = false; }
-  sfx('rise', 0, 0, 1.2); UI.banner(B.bio.name, 3.6, false);
+  sfx('rise', 0, 0, 1.2); UI.banner('Entering ' + B.bio.name, 4.8, false);
 }
 function activateBoard(B, lit) {
   B.flames = [];
@@ -10544,6 +10696,42 @@ function updatePhase(dt) {
     if (B.igniteAt && t > B.igniteAt && !B.lit) { B.lit = true; sfx('ignite', B.beacon.x, B.beacon.z, 1.3, 1); lightFlash(B.beacon.x, B.beacon.y + 1, B.beacon.z, 0xffa050, 2600, .7, 60); fxEmbers(B.beacon.x, B.beacon.y, B.beacon.z, 50, .6); FX.shake = .5; }
     if (B.lit && t > B.igniteAt + .7) { setBoardCasting(B, false); beginBattle(false); }
   }
+}
+
+function applyStartBiome(index) {
+  if (!canPickStartBiome()) return false;
+  const n = BIOMES.length;
+  index = ((index % n) + n) % n;
+  const seed = G.boardSeed - 1;
+  BIOME.start = index;
+  if (G.B) {
+    for (const t of (G.towers || [])) { if (t.clearModel) t.clearModel(false); else if (t.dispose) t.dispose(); }
+    G.towers.length = 0;
+    for (const m of (G.mons || [])) if (m.mesh && m.mesh.parent) m.mesh.parent.remove(m.mesh);
+    for (const f of (G.men || [])) if (f.mesh && f.mesh.parent) f.mesh.parent.remove(f.mesh);
+    G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.shells.length = 0; G.stuck.length = 0; G.queue = [];
+    if (G.traps) { for (const tr of G.traps) { if (tr.mesh && tr.mesh.parent) tr.mesh.parent.remove(tr.mesh); } G.traps = []; }
+    if (G.B.flames) { for (const f of G.B.flames) removeFlame(f); G.B.flames.length = 0; }
+    if (typeof clearDebris === 'function') clearDebris();
+    if (typeof clearFX === 'function') clearFX();
+    disposeBoard(G.B);
+  }
+  if (LT && LT.emitters) for (let i = 0; i < LT.emitters.length; i++) LT.emitters[i] = null;
+  const B = G.B = buildBoard(seed, G.level);
+  G.boardSeed = seed + 1;
+  G.boardIndex = G.level + 1;
+  R.scene.add(B.group);
+  activateBoard(B, true);
+  beginBattle(true);
+  if (typeof applyCamera === 'function') applyCamera();
+  try { localStorage.setItem('watchpost.biome', BIOMES[index].key); } catch (e) {}
+  UI.banner('Land: ' + B.bio.name, 2.6, false);
+  return true;
+}
+function cycleStartBiome(dir) {
+  const ok = applyStartBiome(currentBiomeIndex() + (dir < 0 ? -1 : 1));
+  if (ok && typeof sfx === 'function') sfx('uiClick', CAM.x, CAM.z, .7);
+  return ok;
 }
 
 const PX = (() => {
@@ -11781,13 +11969,37 @@ const UI = (() => {
       yy = clamp(yy, topClear, botClear - hh);
       plate(xx, yy, w, LH + pad * 2 - s, { bd: ok ? COLR.bdHi : COLR.red }); text(l, xx + pad, yy + pad - s, ok ? COLR.tx : COLR.red);
     }
+    let pickY = U.toastBottom || (y0 + topH + 4 * s);
     if (U.titleT < 7 && !U.menu) {
       const a = sat(Math.min((U.titleT - .4) * 1.5, (6.6 - U.titleT) * 1.2));
       if (a > 0) {
         const sc = s * 2, t1 = 'WATCHPOST', full = G.B.bio.name + ' · The commander plays until you take over.', t2 = tw(full) + pad * 4 > Wr - iL - 6 * s ? [G.B.bio.name, 'The commander plays', 'until you take over.'] : [full]; if (G.best > 5) t2.push('Best run: wave ' + G.best);
         let w = PX.measure(t1) * sc; for (const l of t2) w = Math.max(w, tw(l)); w += pad * 4; const h = PX.LINE * sc + LH * t2.length + pad * 2 + 2 * s, yy = U.toastBottom || (y0 + topH + 4 * s);
         c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yy, w, h); PX.text(c, t1, W / 2, yy + pad, sc, COLR.amber, { align: 'c' }); t2.forEach((l, k) => text(l, W / 2, yy + pad + PX.LINE * sc + s + k * LH, k === 0 && t2.length > 1 ? COLR.tx : COLR.dim, { align: 'c' })); c.globalAlpha = 1;
+        pickY = yy + h + 3 * s;
       }
+    }
+    if (typeof canPickStartBiome === 'function' && canPickStartBiome() && U.titleT < 90 && !U.menu) {
+      const name = (G.B && G.B.bio && G.B.bio.name) || 'Land';
+      const hint = tch ? 'Tap arrows to pick starting land' : 'Click arrows to pick starting land';
+      const aw = Math.max(20 * s, tch ? Math.round(zb * 0.85) : 18 * s);
+      const nw = Math.max(tw('Snowy Outpost'), tw(name), tw(hint)) + pad * 2;
+      const w = aw * 2 + nw + pad * 2, h = LH * 2 + pad * 2;
+      const xx = Math.round(W / 2 - w / 2), yy = pickY;
+      const a = sat(U.titleT * 2);
+      c.globalAlpha = a;
+      plate(xx, yy, w, h, { bd: COLR.bdHi });
+      const py = yy, ph = h;
+      const prevHot = over(xx, py, aw + pad, ph), nextHot = over(xx + w - aw - pad, py, aw + pad, ph);
+      text('<', xx + pad + aw / 2, yy + pad + (h - LH) / 2 - s, prevHot ? COLR.amber : COLR.tx, { align: 'c' });
+      text(name, W / 2, yy + pad, COLR.amber, { align: 'c' });
+      text(hint, W / 2, yy + pad + LH, COLR.dim, { align: 'c' });
+      text('>', xx + w - pad - aw / 2, yy + pad + (h - LH) / 2 - s, nextHot ? COLR.amber : COLR.tx, { align: 'c' });
+      c.globalAlpha = 1;
+      const prev = { id: 'bioPrev', x: xx, y: py, w: aw + pad, h: ph, hud: true, fn: () => { if (typeof cycleStartBiome === 'function') cycleStartBiome(-1); } };
+      const next = { id: 'bioNext', x: xx + w - aw - pad, y: py, w: aw + pad, h: ph, hud: true, fn: () => { if (typeof cycleStartBiome === 'function') cycleStartBiome(1); } };
+      U.hud.push(prev, next);
+      if (prevHot || nextHot) U.hudHot = true;
     }
     if (HASH.fps) { text(R.fpsText || '', 6 * s + iL, Hb - 30 * s, COLR.ok, { outline: COLR.dark }); }
   }
@@ -12615,6 +12827,7 @@ function step(rdt) {
 
 let _last = 0, _acc = 0, _frames = 0, _slow = 0, _fast = 0, _hold = 0, _back = 12;
 function frame(now) {
+  if (R && R.halt) return;
   requestAnimationFrame(frame);
   if (now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
@@ -12646,12 +12859,14 @@ function boot() {
   }, 14, { rad: .1 });
   G.boardSeed = HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000);
   G.boardIndex = +(HASH.board || 0); G.level = +(HASH.level || 0);
-  { const bi = HASH.biome === undefined ? -1 : BIOMES.findIndex(b => b.key === HASH.biome || b.name.toLowerCase() === String(HASH.biome).toLowerCase()); BIOME.start = (bi >= 0 ? bi : HASH.biome !== undefined && isFinite(+HASH.biome) ? +HASH.biome : HASH.seed ? 0 : Math.floor(Math.random() * BIOMES.length)) - G.boardIndex; }
-  const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
+  { let pick = HASH.biome; if (pick === undefined && !HASH.seed) { try { pick = localStorage.getItem('watchpost.biome') || undefined; } catch (e) {} } const bi = pick === undefined ? -1 : BIOMES.findIndex(b => b.key === pick || b.name.toLowerCase() === String(pick).toLowerCase()); BIOME.start = (bi >= 0 ? bi : pick !== undefined && isFinite(+pick) ? +pick : HASH.seed ? 0 : Math.floor(Math.random() * BIOMES.length)); }
+  const B = G.B = buildBoard(G.boardSeed++, G.level);
+  G.boardIndex = G.level + 1;
   R.scene.add(B.group); activateBoard(B, true);
   beginBattle(true);
   applyCamera();
   if (typeof warmTrapAssets === 'function') warmTrapAssets();
+  if (typeof warmBiomeLooks === 'function') warmBiomeLooks();
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
@@ -12661,6 +12876,7 @@ function boot() {
   window.addEventListener('blur', () => UI.dropTouches());
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(resizeRenderer, 60));
   window.__cw = { G, R, CAM, UI, LT, FX, AI, PX, MON, step, setPhase, spawnMonster, hitMonster, MAT, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); UI.draw(); }, bench(n = 40) { const gl = R.renderer.getContext(), px = new Uint8Array(4); applyCamera(); renderFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { applyCamera(); renderFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t0) / n).toFixed(2); }, build(i, kind, lvl) { const pad = G.B.pads[i]; if (!pad) return 'no-pad'; if (pad.tower) { const t0 = pad.tower; t0.dispose(); const ix = G.towers.indexOf(t0); if (ix >= 0) G.towers.splice(ix, 1); } G.gold += 999; const t = buildTower(pad, kind, false); if (t.state !== 'active') t.finish(); for (let l = 0; l < (lvl || 0); l++) { G.gold += 999; upgradeTower(t); if (t.state !== 'active') t.finish(); } return t.kind + t.lvl + ':' + (t.visStyle || 'none') + (t.asset ? ':glb' : ':soup') + (t.archers[0] && t.archers[0].gunMesh ? ':gun' : ''); }, humanClear() { UI.manual = true; UI.menu = null; UI.armed = null; UI.trapArmed = null; if (typeof clearTrapGhost === 'function') clearTrapGhost(); for (const t of G.towers.slice()) t.dispose(); G.towers.length = 0; if (G.traps) { for (const tr of G.traps) { if (tr.mesh && tr.mesh.parent) tr.mesh.parent.remove(tr.mesh); } G.traps.length = 0; } if (G.B) { G.B.traps = G.traps; for (const pad of (G.B.pads || [])) { if (pad.rubble) { if (pad.rubble.parent) pad.rubble.parent.remove(pad.rubble); if (pad.rubble.geometry) pad.rubble.geometry.dispose(); pad.rubble = null; } pad.tower = null; } } }, humanGold(n) { G.gold = n; UI.goldShown = n; return G.gold; }, humanBuild(i, kind) { const pad = G.B.pads[i]; if (!pad) return 'no-pad'; if (pad.tower) { const t0 = pad.tower; t0.dispose(); const ix = G.towers.indexOf(t0); if (ix >= 0) G.towers.splice(ix, 1); } const t = buildTower(pad, kind, true); if (!t) return 'fail-gold:' + G.gold; if (t.state !== 'active') t.finish(); return t.kind + t.lvl + ':' + (t.visStyle || 'none') + (t.asset ? ':glb' : ':soup') + ':g' + G.gold + ':n' + t.archers.length; }, humanUpgrade(i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return 'no-tower'; const ok = upgradeTower(t, true); if (!ok) return 'fail-gold:' + G.gold; if (t.state !== 'active') t.finish(); return t.kind + t.lvl + ':' + (t.visStyle || 'none') + ':g' + G.gold; }, humanSell(i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return 'no-tower'; return sellTower(t) ? ('sold:g' + G.gold) : 'fail-sell'; }, openMenu(i) { UI.manual = true; const pad = G.B.pads[i]; if (!pad) return false; UI.menu = { pad, tower: pad.tower || null, t: 1, focus: 0, sel: null, sellArm: false }; applyCamera(); renderFrame(); UI.draw(); return { has: !!UI.menu, tower: !!(UI.menu && UI.menu.tower), gold: G.gold, kinds: TOWER_KINDS.slice() }; }, gunAxes() { const out = []; const v = new THREE.Vector3(); for (const t of G.towers) { if (t.muzzleN) { t.muzzleN.updateMatrixWorld(true); const e = (t.barrel || t.carriage || t.muzzleN).matrixWorld.elements; out.push({ kind: t.kind + t.lvl, style: t.visStyle, muzzle: t.muzzleN.getWorldPosition(v).toArray(), fwd: [-e[8], -e[9], -e[10]] }); } for (const a of (t.archers || [])) if (a.gunMesh) { a.gunMesh.updateMatrixWorld(true); const e = a.gunMesh.matrixWorld.elements; out.push({ kind: 'soldier', key: a.gunMesh.userData.gunKey, vis: a.gunMesh.visible, pos: [e[12], e[13], e[14]], fwd: [-e[8], -e[9], -e[10]] }); } } return out; } };
+  Object.assign(window.__cw, { BIOMES, BIOME, applyStartBiome, cycleStartBiome, canPickStartBiome, currentBiomeIndex, warmBiomeLooks, setBiomeLook });
   window.__cw.aimCheck = function (i, kind, lvl, tx, tz) {
     const pad = G.B.pads[i];
     if (!pad) return { err: 'no-pad' };

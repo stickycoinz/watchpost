@@ -6148,39 +6148,43 @@ function plantTrapAtFrac(type, frac, byPlayer) {
   return plantTrap(type, B.px[i], B.pz[i], byPlayer);
 }
 
+function trapRearmTime(t) {
+  const cost = (t && t.def && t.def.cost) || 30;
+  return 4.2 + 0.035 * cost;
+}
+function dimTrapMesh(root, on) {
+  if (!root) return;
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (m.userData._op0 == null) m.userData._op0 = m.opacity != null ? m.opacity : 1;
+      m.transparent = true;
+      m.opacity = on ? Math.min(m.userData._op0, 0.5) : m.userData._op0;
+      m.depthWrite = !on && m.userData._op0 >= 0.99;
+    }
+  });
+}
 function markSpent(t) {
   t.armed = false; t.spent = true; t.rearming = false;
+  t.rearmDur = trapRearmTime(t); t.rearmT = t.rearmDur;
   if (t.mesh) {
     t.mesh.visible = true;
-    t.mesh.position.y = (t.y || 0) - 0.03;
-    t.mesh.traverse(o => {
-      if (!o.isMesh || !o.material) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) {
-        if (m.color) m.color.multiplyScalar(0.45);
-        if (m.emissive) m.emissive.multiplyScalar(0.3);
-        if (m.opacity != null) { m.transparent = true; m.opacity = Math.min(m.opacity, 0.7); }
-      }
-    });
+    t.mesh.position.y = (t.y || 0) - 0.02;
+    dimTrapMesh(t.mesh, true);
   }
 }
 function rearmTrap(t) {
   if (!t) return;
-  t.spent = false; t.armed = true; t.rearming = false;
+  t.spent = false; t.armed = true; t.rearming = false; t.rearmT = 0;
   t.uses = (t.def && t.def.uses) || 0;
   t.life = (t.def && t.def.life) || 0; t.age = 0; t.cool = 0;
   if (t.mesh) {
     t.mesh.visible = true;
     t.mesh.position.y = t.y || 0;
-    // Restore materials from a fresh instance so spent tint doesn't stack.
-    if (t.def && t.def.asset && hasAsset(t.def.asset) && t.mesh.parent) {
-      const parent = t.mesh.parent, rx = t.mesh.rotation.y, sx = t.mesh.scale.x, sy = t.mesh.scale.y, sz = t.mesh.scale.z;
-      parent.remove(t.mesh);
-      const fresh = placeAsset(G.B, t.def.asset, t.x, t.z, { scale: t.def.scale, ry: t.ry, y: t.y });
-      if (fresh) { fresh.scale.set(sx, sy, sz); t.mesh = fresh; }
-    }
+    dimTrapMesh(t.mesh, false);
   }
-  if (typeof fxDust === 'function') fxDust(t.x, (t.y || 0) + 0.15, t.z, 5, 0.55, { speed: 1.1 });
+  if (typeof fxDust === 'function') fxDust(t.x, (t.y || 0) + 0.12, t.z, 4, 0.45, { speed: 0.9 });
 }
 function spendTrap(t) {
   if (t.uses) {
@@ -6195,6 +6199,13 @@ function tickTraps(dt) {
   const traps = G.traps;
   if (!traps || !traps.length) return;
   for (const t of traps) {
+    if (t.spent) {
+      t.rearmT = (t.rearmT == null ? trapRearmTime(t) : t.rearmT) - dt;
+      const dur = t.rearmDur || trapRearmTime(t);
+      G.hbars.push({ x: t.x, y: (t.y || 0) + 0.55, z: t.z, f: sat(1 - t.rearmT / Math.max(0.05, dur)), trapCd: true });
+      if (t.rearmT <= 0) rearmTrap(t);
+      continue;
+    }
     if (t.type === 'smoke' && (t.armed || t.life > 0)) {
       t.age = (t.age || 0) + dt;
       if (t.life) t.life -= dt;
@@ -8738,7 +8749,7 @@ function rigDozerboss(m) {
 
 const G = {
   B: null, t: 0, gold: 0, lives: 20, maxLives: 20, wave: 0, slain: 0, level: 0, run: 1,
-  towers: [], mons: [], men: [], runners: [], arrows: [], shells: [], stuck: [], traps: [], hbars: [], phase: 'play',
+  towers: [], mons: [], men: [], arrows: [], shells: [], stuck: [], traps: [], hbars: [], phase: 'play',
 };
 const TOWER = {
   archer: { name: 'Rifle Squad', short: 'Rifles', icon: 'archer', unlock: 1, cost: [70, 90, 130], range: [6.6, 7.4, 8.2], dmg: [16, 18, 20], rate: [.70, .62, .55], n: [1, 2, 3], crewDmg: [16, 18, 20], crewRate: [.70, .62, .55], models: ['Rifleman', 'Rifle pair', 'Rifle fireteam'], air: true, ground: true, light: [80, 95, 110], desc: ['One rifleman with an AR.', 'Then two, then three riflemen. Same gun.'] },
@@ -8791,8 +8802,10 @@ function enemyVsTowerMul() {
   if (w <= 2) return 0.55;
   if (w <= 3) return 0.68;
   if (w <= 4) return 0.82;
-  if (w <= 6) return 0.95;
-  return 1.05;
+  if (w <= 5) return 0.95;
+  if (w <= 7) return 1.18;
+  if (w <= 10) return 1.35;
+  return 1.48;
 }
 function hitTower(t, dmg, kind, src) {
   if (!t || !t.alive || t.state === 'wrecked' || t.state === 'build') return false;
@@ -9084,7 +9097,6 @@ class Tower {
     this.maxHp = towerMaxHp(this.kind, this.lvl);
     this.hp = Math.max(1, Math.round((this.hp == null ? 1 : ratio) * this.maxHp));
     this.state = 'active'; this.appear = 0;
-    if (typeof stockTowerAmmo === 'function') stockTowerAmmo(this, true);
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
     sfx('buildDone', this.x, this.z, 1);
     if (this.flame) fxEmbers(this.flame.x, this.flame.y, this.flame.z, 10, .2);
@@ -9184,10 +9196,8 @@ class Tower {
       this.hp = lerp(this.repairFrom, this.maxHp, sat(k));
       if (this.repairT <= 0) { this.hp = this.maxHp; this.repairing = false; sfx('buildDone', this.x, this.z, .6); }
     }
-    if (this.alive && this.state === 'active') {
-      const top = this.y + (this.mounts && this.mounts.top || 2) + .35;
-      if (this.hp < this.maxHp - 0.4) G.hbars.push({ x: this.x, y: top, z: this.z, f: sat(this.hp / this.maxHp), boss: false, man: false, tower: true });
-      if (this.ammoMax) G.hbars.push({ x: this.x, y: top - (this.hp < this.maxHp - 0.4 ? 0.16 : 0), z: this.z, f: sat((this.ammo || 0) / this.ammoMax), ammo: true, tower: true, empty: (this.ammo || 0) <= 0 });
+    if (this.alive && this.state === 'active' && this.hp < this.maxHp - 0.4) {
+      G.hbars.push({ x: this.x, y: this.y + (this.mounts && this.mounts.top || 2) + .35, z: this.z, f: sat(this.hp / this.maxHp), boss: false, man: false, tower: true });
     }
     if (this.state !== 'active') {
       this.bt += dt; const bt = this.bt;
@@ -9247,16 +9257,12 @@ class Tower {
       if (a.gunMesh && RIGOUT.gunM) poseSoldierGun(a.gunMesh, RIGOUT.gunM, a.yaw, e.pitch);
       const mayFire = tgt && a.cool <= 0 && a.draw > .95 && (crew.length < 2 || i === cyclePick);
       if (mayFire) {
-        if (typeof takeAmmo === 'function' && !takeAmmo(this, 1)) { a.cool = 0.28; }
-        else {
-          const cRate = (d.crewRate && d.crewRate[lvl]) || d.rate[0] || d.rate[lvl], cDmg = (d.crewDmg && d.crewDmg[lvl]) || d.dmg[0] || d.dmg[lvl];
-          const mul = typeof ammoRateMul === 'function' ? ammoRateMul(this) : 1;
-          a.cool = cRate * rr(.9, 1.12) * mul; a.draw = 0; this.fireIx = i;
-          const mz = soldierMuzzle(a, _tv);
-          shootBullet(mz.x, mz.y, mz.z, tgt, cDmg, this);
-          e.flash = 1;
-          sfx('gun', p.x, p.z, .7, rnd());
-        }
+        const cRate = (d.crewRate && d.crewRate[lvl]) || d.rate[0] || d.rate[lvl], cDmg = (d.crewDmg && d.crewDmg[lvl]) || d.dmg[0] || d.dmg[lvl];
+        a.cool = cRate * rr(.9, 1.12); a.draw = 0; this.fireIx = i;
+        const mz = soldierMuzzle(a, _tv);
+        shootBullet(mz.x, mz.y, mz.z, tgt, cDmg, this);
+        e.flash = 1;
+        sfx('gun', p.x, p.z, .7, rnd());
       }
       e.flash = Math.max(0, (e.flash || 0) - dt * 8);
     });
@@ -9271,10 +9277,7 @@ class Tower {
       const want = Math.atan2(q.x - this.x, q.z - this.z); this.gunYaw = angDamp(this.gunYaw, want, kind === 'shell' ? 5 : 10, dt);
       aligned = Math.abs(angDiff(this.gunYaw, want)) < (kind === 'shell' ? .12 : .18);
       if (aligned && this.cool <= 0) {
-        if (typeof takeAmmo === 'function' && !takeAmmo(this, 1)) { this.cool = 0.25; }
-        else {
-        const mul = typeof ammoRateMul === 'function' ? ammoRateMul(this) : 1;
-        this.cool = d.rate[lvl] * rr(.9, 1.1) * mul; this.recoil = 1;
+        this.cool = d.rate[lvl] * rr(.9, 1.1); this.recoil = 1;
         this.aimGun(tgt);
         const mz = this.muzzlePoint(_tv);
         if (kind === 'shell') {
@@ -9290,7 +9293,6 @@ class Tower {
         lightFlash(mz.x, mz.y + .1, mz.z, 0xffc880, kind === 'shell' ? 360 : 200, .12, kind === 'shell' ? 14 : 8);
         fxSparks(mz.x + dx * .15, mz.y, mz.z + dz * .15, kind === 'shell' ? 8 : 4, 4, 3, 1.6, .5, { lo: 0, hi: .6 });
         return;
-        }
       }
     } else this.gunYaw = angDamp(this.gunYaw, this.yaw + Math.sin(G.t * .3 + this.idx) * .4, 1.2, dt);
     this.aimGun(tgt);
@@ -9305,18 +9307,14 @@ class Tower {
       const p = this.w([0, .5, .2], _ap);
       if (this.flame) { this.flame.x = p.x; this.flame.y = p.y; this.flame.z = p.z; }
       if (this.cool <= 0) {
-        if (typeof takeAmmo === 'function' && !takeAmmo(this, 1)) { this.cool = 0.3; if (this.flame) this.flame.on = 0.08; }
-        else {
-        const mul = typeof ammoRateMul === 'function' ? ammoRateMul(this) : 1;
-        this.cool = d.rate[lvl] * mul;
+        this.cool = d.rate[lvl];
         hitMonster(tgt, d.dmg[lvl], 'fire', Math.sin(this.gunYaw), Math.cos(this.gunYaw), this);
         const dx = Math.sin(this.gunYaw), dz = Math.cos(this.gunYaw);
         lightFlash(p.x + dx * .4, p.y + .2, p.z + dz * .4, 0xff8030, 260, .12, 12);
         fxTimed(3, p.x + dx * .5, p.y + .15, p.z + dz * .5, 1.1, 1.1, 4, 2.2, 1.6, 1, .15);
         sfx('flame', this.x, this.z, .55, rnd());
-        }
       }
-    } else if (this.flame && (this.ammo || 0) <= 0) this.flame.on = 0.08;
+    }
   }
   updBombard(dt, d, lvl) {
     const tgt = findTarget(this.x, this.z, d.range[lvl], false, true, d.minRange);
@@ -9326,10 +9324,7 @@ class Tower {
       const dist = Math.hypot(tgt.x - this.x, tgt.z - this.z), T = clamp(dist / 7.2, .75, 1.45), q = aimPoint(tgt, T, _ap2);
       const want = Math.atan2(q.x - this.x, q.z - this.z); this.gunYaw = angDamp(this.gunYaw, want, 5, dt); aligned = Math.abs(angDiff(this.gunYaw, want)) < .12;
       if (aligned && this.cool <= 0) {
-        if (typeof takeAmmo === 'function' && !takeAmmo(this, 1)) { this.cool = 0.4; }
-        else {
-        const mul = typeof ammoRateMul === 'function' ? ammoRateMul(this) : 1;
-        this.cool = d.rate[lvl] * rr(.95, 1.08) * mul; this.recoil = 1;
+        this.cool = d.rate[lvl] * rr(.95, 1.08); this.recoil = 1;
         this.aimGun(tgt);
         const mz = this.muzzlePoint(_tv);
         const gy = G.B.heightAt(q.x, q.z);
@@ -9341,7 +9336,6 @@ class Tower {
         fxSparks(mz.x + dx * .2, mz.y, mz.z + dz * .2, 8, 5, 3, 1.8, .6, { lo: 0, hi: .6 });
         sfx('cannon', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .12);
         return;
-        }
       }
     } else this.gunYaw = angDamp(this.gunYaw, this.yaw + Math.sin(G.t * .3 + this.idx) * .7, 1.2, dt);
     this.aimGun(tgt);
@@ -9366,7 +9360,6 @@ class Tower {
     FX.add.push(cp.x, cp.y, cp.z, 1.5 + c, 1.5 + c, 0, 0, .25, .55, 1.0, (.1 + .22 * c) * pulse, 2, 0, 0, 0);
     if (c > .5 && rnd() < dt * 14 * c) { const a = rnd() * TAU; fxBolt([cp.x, cp.y, cp.z], [cp.x + Math.cos(a) * .7, cp.y + rr(-.5, .5), cp.z + Math.sin(a) * .7], .1, [.45, .7, 1.4], .035); }
     if (c >= 1 && tgt) {
-      if (typeof takeAmmo === 'function' && !takeAmmo(this, 1)) { this.charge = 0.82; return; }
       this.charge = 0; let from = [cp.x, cp.y, cp.z], cur = tgt, dmg = d.dmg[lvl]; const hit = [];
       for (let j = 0; j < d.jumps[lvl] && cur; j++) {
         hit.push(cur); const to = [cur.x, cur.y + cur.hitH, cur.z];
@@ -9569,7 +9562,6 @@ function blastAround(m, ex) {
   FX.shake = Math.min(1.3, FX.shake + .45);
   for (const o of G.mons) { if (o === m || o.dead || o.fly || o.hp <= 0) continue; const d = Math.hypot(o.x - m.x, o.z - m.z); if (d < ex.r + o.rad) hitMonster(o, ex.dmg * (1 - .5 * d / (ex.r + o.rad)), 'blast', (o.x - m.x) / (d || 1), (o.z - m.z) / (d || 1), null); }
   for (const f of G.men) { if (f.dead) continue; const d = Math.hypot(f.x - m.x, f.z - m.z); if (d < ex.r) { f.hp -= ex.men * G.dmgMul * .6; f.flash = 1; f.flinch = 1; if (f.hp <= 0) killFootman(f, (f.x - m.x) / (d || 1), (f.z - m.z) / (d || 1)); } }
-  if (typeof hurtRunners === 'function') hurtRunners(m.x, m.z, ex.r, (ex.men || ex.dmg || 20) * G.dmgMul * 0.55);
   if (ex.tower && typeof hitTower === 'function') {
     for (const tw of G.towers) {
       if (!tw.alive || tw.state === 'wrecked') continue;
@@ -10036,11 +10028,16 @@ function buildWave(k, level) {
   // Sector 1 stays softer so forward towers can live a wave or two; later sectors push harder so a neglected AI still falls around 6-10.
   let budget, hpMul;
   if (level <= 0) {
-    budget = (28 + 19 * (k - 1)) * 0.78 * G.press * (boss ? .7 : 1);
+    budget = (28 + 19 * (k - 1)) * 0.78 * G.press * (boss ? .62 : 1);
     hpMul = (1 + .07 * (k - 1)) * 1.0 * (.85 + .15 * G.press);
+  } else if (level === 1) {
+    // Sector 2 is the neglected-AI filter: 5 pads, no repair, no L2 should fail around 6-10.
+    budget = (70 + 44 * (k - 1)) * G.press * (boss ? .9 : 1);
+    hpMul = (1 + .26 * (k - 1)) * 1.50 * (.85 + .15 * G.press);
   } else {
-    budget = (52 + 32 * (k - 1)) * (1 + .28 * level) * G.press * (boss ? .75 : 1);
-    hpMul = (1 + .18 * (k - 1)) * (1 + .36 * level) * (.85 + .15 * G.press);
+    // Later sectors climb, but a repaired L2 grid can still hold through 15+.
+    budget = (54 + 28 * (k - 1)) * (1 + .20 * level) * G.press * (boss ? .8 : 1);
+    hpMul = (1 + .15 * (k - 1)) * (1 + .26 * level) * (.85 + .15 * G.press);
   }
   let heavy = 0, air = budget * .42;
   const menu = waveMenu(k, level), tot = menu.reduce((a, b) => a + b[1], 0);
@@ -10157,7 +10154,6 @@ function aiThink(dt) {
     if (typeof UI !== 'undefined' && UI.banner) UI.banner('Towers damaged, take command to repair.', 3.2, false);
   }
   AI.think -= dt; if (AI.think > 0) return; AI.think = 1.15;
-  if (typeof aiLogistics === 'function' && aiLogistics()) AI.think = Math.min(AI.think, 0.5);
   const B = G.B, towers = G.towers.filter(t => t.alive && t.state !== 'wrecked'), empty = B.pads.filter(p => !p.tower), N = towers.length;
   const AI_MAX_PADS = 5;
   const cnt = { archer: 0, gun: 0, bombard: 0, flame: 0, spire: 0 }; for (const t of towers) cnt[t.kind] = (cnt[t.kind] || 0) + 1;
@@ -10213,6 +10209,79 @@ function aiThink(dt) {
   if (G.gold > 40 && (N >= 1 || G.k >= 1) && typeof aiPlaceTrap === 'function' && rnd() < 0.45) aiPlaceTrap();
 }
 
+const GP = { think: 0 };
+function goodPlayerThink(dt) {
+  if (G.phase !== 'play') { GP.think = 0; return; }
+  GP.think -= dt; if (GP.think > 0) return; GP.think = 0.28;
+  const B = G.B; if (!B || !B.pads) return;
+  const towers = G.towers.filter(t => t.alive && t.state !== 'wrecked');
+  const empty = B.pads.filter(p => !p.tower);
+  const N = towers.length, w = typeof waveNumber === 'function' ? waveNumber() : 1;
+  const hurt = towers.filter(t => t.state === 'active' && !t.repairing && t.hp < t.maxHp - 8)
+    .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
+  for (const t of hurt) {
+    if (typeof startRepair === 'function' && startRepair(t, true)) { GP.think = 0.16; return; }
+  }
+  const cnt = { archer: 0, gun: 0, bombard: 0, flame: 0, spire: 0 };
+  for (const t of towers) cnt[t.kind] = (cnt[t.kind] || 0) + 1;
+  const ideal = { archer: .24, gun: .24, bombard: .22, flame: .16, spire: .14 };
+  const lt = G.leakTypes || {};
+  let air = 0, armor = 0, swarm = 0;
+  for (const ty in lt) { const c = MON[ty] && MON[ty].cat; if (c === 'air') air += lt[ty]; else if (c === 'armor') armor += lt[ty]; else if (c === 'swarm') swarm += lt[ty]; }
+  const opts = [];
+  const GP_MAX = Math.min(B.pads.length, 8);
+  const reserve = w >= 6 ? 30 : (w >= 3 ? 20 : 12);
+  for (const kind of TOWER_KINDS) {
+    const def = TOWER[kind];
+    if (typeof towerUnlocked === 'function' && !towerUnlocked(kind)) continue;
+    if (N >= GP_MAX) continue;
+    let need = (ideal[kind] || .2) * (N + 1.6) - cnt[kind] + .4;
+    if (kind === 'archer') need += air * .22 + (N === 0 ? 1.2 : 0);
+    if (kind === 'gun') need += (N === 0 ? .8 : 0) + armor * .05;
+    if (kind === 'bombard') need += armor * .1 + swarm * .06 + (N >= 1 && cnt.bombard === 0 ? .5 : 0);
+    if (kind === 'flame') need += swarm * .12 + (N >= 1 && cnt.flame === 0 ? .4 : 0);
+    if (kind === 'spire') need += air * .14 + (N >= 1 && cnt.spire === 0 ? .4 : 0);
+    if (need <= 0) continue;
+    for (const pad of empty) {
+      const cov = padCoverage(pad, def.range[0]) / (def.range[0] * 2);
+      let sc = need * (.55 + cov * .5);
+      const rel = pad.s / B.L;
+      if (N < 3) sc *= 1 - Math.abs(rel - .4) * .9;
+      let syn = 0;
+      for (const tw of towers) { const d = Math.hypot(tw.x - pad.x, tw.z - pad.z); if (tw.kind === kind && d < 6) syn -= .14; }
+      sc *= 1 + syn;
+      opts.push({ sc, cost: def.cost[0], act: 'build', kind, pad });
+    }
+  }
+  for (const t of towers) {
+    if (t.state !== 'active' || t.lvl >= 2) continue;
+    const c = t.def.cost[t.lvl + 1], use = sat(t.recent / 60);
+    let sc = (.7 + use + (t.lvl === 0 ? .55 : .35)) * (N >= 2 ? 1.5 : 1.1) * ((empty.length === 0 || N >= 5) ? 1.7 : 1) * (110 / c);
+    if (t.kind === 'archer') sc *= 1 + air * .06;
+    if (t.kind === 'bombard') sc *= 1 + armor * .05;
+    if (t.kind === 'flame') sc *= 1 + swarm * .06;
+    if (t.kind === 'spire') sc *= 1 + air * .05;
+    if (t.lvl === 0) sc *= 1.4;
+    if (t.lvl === 1) sc *= 1.25;
+    opts.push({ sc, cost: c, act: 'up', t });
+  }
+  if (opts.length) {
+    opts.sort((a, b) => b.sc - a.sc);
+    let pick = opts[0];
+    if (pick.cost > G.gold - reserve) {
+      const aff = opts.find(o => o.cost <= G.gold - reserve);
+      pick = aff || null;
+    }
+    if (pick) {
+      if (pick.act === 'build') { const tw = buildTower(pick.pad, pick.kind, true); if (tw && tw.state !== 'active') tw.finish(); }
+      else if (upgradeTower(pick.t, true) && pick.t.state !== 'active') pick.t.finish();
+      GP.think = 0.15;
+      return;
+    }
+  }
+  if (G.gold > 55 && N >= 1 && typeof aiPlaceTrap === 'function') aiPlaceTrap();
+}
+
 function setPhase(p) {
   G.phase = p; G.phaseT = 0;
   if (p === 'clear') { G.advance = true; UI.banner('The pass holds', 3.2, false); UI.closeMenu(); }
@@ -10224,9 +10293,7 @@ function startCrumble() {
   const B = G.B;
   for (const m of G.mons) if (!m.dead) { shatter(e => rigMonster(e), m, [0, 1, 0], { spread: 1.2, life: 1 }); removeMonster(m); }
   for (const f of G.men) if (!f.dead) { f.weapon = KIT.item.blade; shatter(e => rigHuman(KIT.foot, SPEC.foot, e), f, [0, 1, 0], { spread: 1, life: 1 }); f.dead = f.gone = true; f.alive = false; if (f.flame) removeFlame(f.flame); }
-  if (typeof clearRunners === 'function') clearRunners();
   G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.shells.length = 0; G.stuck.length = 0; G.traps = [];
-  if (G.runners) G.runners.length = 0;
   for (const t of G.towers) {
     t.em.alive = false; LT.emitters[t.idx] = null; removeFlame(t.flame); removeFlame(t.flame2); t.flame = t.flame2 = null; for (const a of t.archers) dropSoldierGun(a.gunMesh); t.archers.length = 0; t.alive = false; t.state = 'gone';
     let best = null, bd = 1e9; for (const p of B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, t.x, t.z); if (d < bd) { bd = d; best = p; } }
@@ -10300,251 +10367,6 @@ function updatePhase(dt) {
     if (B.igniteAt && t > B.igniteAt && !B.lit) { B.lit = true; sfx('ignite', B.beacon.x, B.beacon.z, 1.3, 1); lightFlash(B.beacon.x, B.beacon.y + 1, B.beacon.z, 0xffa050, 2600, .7, 60); fxEmbers(B.beacon.x, B.beacon.y, B.beacon.z, 50, .6); FX.shake = .5; }
     if (B.lit && t > B.igniteAt + .7) { setBoardCasting(B, false); beginBattle(false); }
   }
-}
-
-/* Supply depot, ammo runners, and trap re-arm. */
-
-const AMMO_CAP = { archer: [20, 34, 48], gun: [55, 80, 32], bombard: [9, 11, 14], flame: [22, 30, 40], spire: [10, 14, 18] };
-const SUPPLY_MAX = 3, SUPPLY_SPD = 3.35, RUNNER_HP = 24;
-
-function ammoCapFor(t) { return (AMMO_CAP[t.kind] || [16, 24, 32])[t.lvl] || 16; }
-function ammoPackFor(t) { return Math.max(6, Math.ceil(ammoCapFor(t) * 0.5)); }
-function ammoCostFor(t) { return Math.max(8, Math.round((t.def && t.def.cost[0] || 70) * 0.12)); }
-function rearmCostFor(tr) { return Math.max(6, Math.round(((tr.def && tr.def.cost) || 20) * 0.4)); }
-function ammoRateMul(t) {
-  if (!t || !t.ammo) return 4;
-  if (t.ammo <= (t.ammoMax || 1) * 0.2) return 1.65;
-  return 1;
-}
-function stockTowerAmmo(t, fill) {
-  if (!t) return;
-  t.ammoMax = ammoCapFor(t);
-  if (fill || t.ammo == null) t.ammo = t.ammoMax;
-  else t.ammo = Math.min(t.ammoMax, Math.max(0, t.ammo));
-}
-function takeAmmo(t, n) {
-  if (!t || (t.ammo || 0) < (n || 1)) return false;
-  t.ammo -= (n || 1);
-  if (t.ammo <= (t.ammoMax || 1) * 0.4) requestSupply(t, 'ammo');
-  return true;
-}
-
-const _supM = new THREE.Matrix4(), _supQ = new THREE.Quaternion(), _supP = new THREE.Vector3(), _supS = new THREE.Vector3(1, 1, 1), _supUp = new THREE.Vector3(0, 1, 0);
-
-function hqPoint() {
-  const B = G.B, b = B && B.beacon;
-  if (!b) return { x: 0, y: 0, z: 0 };
-  const tx = B.n && B.tx[B.n - 2] || 0, tz = B.n && B.tz[B.n - 2] || 1;
-  return { x: b.x - tx * 1.6, y: b.y || 0, z: b.z - tz * 1.6 };
-}
-function nearestPathI(x, z) {
-  const B = G.B; if (!B || !B.px) return 0;
-  let best = 0, bd = 1e9;
-  for (let i = 0; i < B.n; i += 4) {
-    const d = (x - B.px[i]) * (x - B.px[i]) + (z - B.pz[i]) * (z - B.pz[i]);
-    if (d < bd) { bd = d; best = i; }
-  }
-  const a = Math.max(0, best - 6), b = Math.min(B.n - 1, best + 6);
-  for (let i = a; i <= b; i++) {
-    const d = (x - B.px[i]) * (x - B.px[i]) + (z - B.pz[i]) * (z - B.pz[i]);
-    if (d < bd) { bd = d; best = i; }
-  }
-  return best;
-}
-function shoulderLat(x, z) {
-  const B = G.B, i = nearestPathI(x, z);
-  const lat = -(x - B.px[i]) * B.tz[i] + (z - B.pz[i]) * B.tx[i];
-  return (lat >= 0 ? 1 : -1) * (ROAD_HALF + 0.42);
-}
-function buildSupplyPath(ax, az, bx, bz) {
-  const B = G.B, pts = [{ x: ax, z: az }];
-  if (!B || !B.px) { pts.push({ x: bx, z: bz }); return pts; }
-  const ia = nearestPathI(ax, az), ib = nearestPathI(bx, bz);
-  const lat = shoulderLat(bx, bz);
-  const step = ia <= ib ? 3 : -3;
-  for (let i = ia; step > 0 ? i <= ib : i >= ib; i += step) {
-    pts.push({ x: B.px[i] - B.tz[i] * lat, z: B.pz[i] + B.tx[i] * lat });
-  }
-  pts.push({ x: bx, z: bz });
-  return pts;
-}
-
-function liveRunners() { return (G.runners || []).filter(r => !r.dead && !r.done); }
-function hasInbound(kind, target) {
-  return liveRunners().some(r => r.job && r.job.kind === kind && r.job.target === target);
-}
-function canAffordSupply() {
-  const reserve = (typeof UI !== 'undefined' && UI.playerActive && UI.playerActive()) ? 0 : 18;
-  return G.gold - reserve;
-}
-
-function requestSupply(target, kind) {
-  if (!target || G.phase !== 'play') return false;
-  if (hasInbound(kind, target)) return false;
-  if (liveRunners().length >= SUPPLY_MAX) return false;
-  let cost, pack = 0, x, z, y;
-  if (kind === 'ammo') {
-    if (!target.alive || target.state === 'wrecked') return false;
-    if ((target.ammo || 0) >= (target.ammoMax || 1) * 0.85) return false;
-    cost = ammoCostFor(target); pack = ammoPackFor(target);
-    x = target.x; z = target.z; y = target.y;
-  } else if (kind === 'rearm') {
-    if (!target.spent || target.rearming) return false;
-    cost = rearmCostFor(target);
-    x = target.x; z = target.z; y = target.y || 0;
-  } else return false;
-  if (canAffordSupply() < cost) return false;
-  G.gold -= cost;
-  if (typeof UI !== 'undefined') UI.goldShown = Math.min(UI.goldShown, G.gold);
-  if (kind === 'rearm') target.rearming = true;
-  if (kind === 'ammo') target.supplyIn = true;
-  return !!spawnRunner({ kind, target, cost, pack, x, z, y });
-}
-
-function spawnRunner(job) {
-  const h = hqPoint();
-  const r = {
-    isMan: true, isRunner: true, job, path: buildSupplyPath(h.x, h.z, job.x, job.z), pi: 1,
-    x: h.x, y: h.y, z: h.z, yaw: 0, ph: rnd() * 4, mv: 1, atk: -1, flinch: 0, flash: 0,
-    hp: RUNNER_HP, maxHp: RUNNER_HP, rad: 0.26, mass: 4, scale: 0.95,
-    dead: false, done: false, crate: true, alive: true, foes: 0, lseed: rnd() * 9, weapon: null, shield: null,
-  };
-  const d0 = r.path[1];
-  if (d0) r.yaw = Math.atan2(d0.x - r.x, d0.z - r.z);
-  (G.runners || (G.runners = [])).push(r);
-  return r;
-}
-
-function deliverJob(r) {
-  const job = r.job;
-  if (job && job.kind === 'ammo' && job.target && job.target.alive && job.target.state !== 'wrecked') {
-    const t = job.target;
-    t.ammo = Math.min(t.ammoMax || ammoCapFor(t), (t.ammo || 0) + (job.pack || ammoPackFor(t)));
-    t.supplyIn = false;
-    fxDust(t.x, t.y + 0.3, t.z, 6, 0.7, { speed: 1.2 });
-    if (typeof sfx === 'function') sfx('uiClick', t.x, t.z, 0.7);
-  } else if (job && job.kind === 'rearm' && job.target) {
-    if (typeof rearmTrap === 'function') rearmTrap(job.target);
-    if (typeof sfx === 'function') sfx('hammer', job.target.x, job.target.z, 0.7, 0.2);
-  } else if (job && job.cost) {
-    G.gold += Math.round(job.cost * 0.5);
-  }
-  if (job && job.target) { job.target.supplyIn = false; job.target.rearming = false; }
-  r.done = true; r.dead = true; r.crate = false;
-}
-
-function killRunner(r, dx, dz) {
-  if (r.dead) return;
-  r.dead = true; r.alive = false; r.done = true; r.crate = false;
-  if (r.job && r.job.target) { r.job.target.supplyIn = false; r.job.target.rearming = false; }
-  if (typeof shatter === 'function') {
-    r.weapon = KIT.item && KIT.item.blade;
-    shatter(e => rigHuman(KIT.foot, SPEC.foot, e), r, [(dx || 0) * 1.4, 0.8, (dz || 0) * 1.4], { spread: 0.9, life: 0.75 });
-  }
-  if (typeof fxDust === 'function') fxDust(r.x, r.y + 0.1, r.z, 3, 0.5, { a: 0.35 });
-  if (typeof sfx === 'function') sfx('footmanDie', r.x, r.z, 0.75);
-}
-
-function hurtRunners(x, z, rad, dmg, dx, dz) {
-  if (!G.runners) return;
-  for (const r of G.runners) {
-    if (r.dead) continue;
-    const d = Math.hypot(r.x - x, r.z - z);
-    if (d >= rad) continue;
-    r.hp -= dmg * (1 - 0.4 * d / (rad || 1));
-    r.flash = 1; r.flinch = 1;
-    if (r.hp <= 0) killRunner(r, dx || (r.x - x), dz || (r.z - z));
-  }
-}
-
-function updateRunners(dt) {
-  if (!G.runners) G.runners = [];
-  const B = G.B;
-  // Auto-queue resupply / re-arm (player and AI). AI keeps a small gold reserve.
-  G._supT = (G._supT || 0) - dt;
-  if (G._supT <= 0 && G.phase === 'play') {
-    G._supT = 0.55;
-    for (const t of G.towers) {
-      if (t.alive && t.state === 'active' && (t.ammo || 0) <= (t.ammoMax || 1) * 0.4) requestSupply(t, 'ammo');
-    }
-    for (const tr of (G.traps || [])) {
-      if (tr.spent && !tr.rearming) requestSupply(tr, 'rearm');
-    }
-  }
-  for (const r of G.runners) {
-    if (r.dead) continue;
-    const p = r.path[r.pi];
-    if (!p) { deliverJob(r); continue; }
-    const dx = p.x - r.x, dz = p.z - r.z, d = Math.hypot(dx, dz);
-    if (d < 0.2) {
-      r.pi++;
-      if (r.pi >= r.path.length) deliverJob(r);
-      continue;
-    }
-    const step = Math.min(d, SUPPLY_SPD * dt);
-    r.x += dx / d * step; r.z += dz / d * step;
-    r.y = B && B.heightAt ? B.heightAt(r.x, r.z) : r.y;
-    r.yaw = Math.atan2(dx, dz);
-    r.mv = 1; r.ph += dt * 11; r.flash = Math.max(0, (r.flash || 0) - dt * 6); r.flinch = Math.max(0, (r.flinch || 0) - dt * 5);
-    if (G.mons) {
-      for (const m of G.mons) {
-        if (m.dead || m.fly) continue;
-        const md = Math.hypot(m.x - r.x, m.z - r.z);
-        if (md < (m.rad || 0.3) + r.rad + 0.12) {
-          r.hp -= (m.def.dmg || 6) * 0.85 * dt * 3.2;
-          r.flash = 1; r.flinch = 0.6;
-          if (r.hp <= 0) { killRunner(r, r.x - m.x, r.z - m.z); break; }
-        }
-      }
-    }
-  }
-  if (G.runners.length > 16) G.runners = G.runners.filter(r => !r.dead);
-}
-
-function drawDepot() {
-  const B = G.B, b = B && B.beacon; if (!b || !KIT.depot) return;
-  const tx = B.n && B.tx[B.n - 2] || 0, tz = B.n && B.tz[B.n - 2] || 1;
-  const x = b.x - tx * 1.15 + (B.n ? B.tz[B.n - 2] : 0) * 0.8, z = b.z - tz * 1.15 - (B.n ? B.tx[B.n - 2] : 0) * 0.8;
-  const y = B.heightAt ? B.heightAt(x, z) : b.y;
-  _supP.set(x, y, z); _supQ.setFromAxisAngle(_supUp, Math.atan2(tx, tz)); _supS.set(1, 1, 1);
-  _supM.compose(_supP, _supQ, _supS); KIT.depot.put(_supM, 0, null);
-}
-function drawRunners() {
-  drawDepot();
-  if (!G.runners) return;
-  for (const r of G.runners) {
-    if (r.dead) continue;
-    rigHuman(KIT.foot, SPEC.foot, r);
-    if (r.crate && KIT.item && KIT.item.ammoCrate && RIGOUT && RIGOUT.handR) {
-      const hx = RIGOUT.handR.x, hy = RIGOUT.handR.y, hz = RIGOUT.handR.z;
-      _supP.set(hx, hy, hz); _supQ.setFromAxisAngle(_supUp, r.yaw);
-      _supS.set(1, 1, 1); _supM.compose(_supP, _supQ, _supS);
-      KIT.item.ammoCrate.put(_supM, r.flash || 0, null);
-    } else if (r.crate && KIT.item && KIT.item.ammoCrate) {
-      _supP.set(r.x + Math.sin(r.yaw) * 0.22, r.y + 0.7 + Math.sin(r.ph) * 0.04, r.z + Math.cos(r.yaw) * 0.22);
-      _supQ.setFromAxisAngle(_supUp, r.yaw); _supS.set(1, 1, 1);
-      _supM.compose(_supP, _supQ, _supS); KIT.item.ammoCrate.put(_supM, r.flash || 0, null);
-    }
-    if (r.hp < r.maxHp) G.hbars.push({ x: r.x, y: r.y + 1.55, z: r.z, f: sat(r.hp / r.maxHp), boss: false, man: true });
-  }
-}
-function clearRunners() {
-  if (!G.runners) { G.runners = []; return; }
-  for (const r of G.runners) { r.dead = true; r.done = true; if (r.job && r.job.target) { r.job.target.supplyIn = false; r.job.target.rearming = false; } }
-  G.runners.length = 0;
-}
-function aiLogistics() {
-  if (G.phase !== 'play') return false;
-  let did = false;
-  for (const t of G.towers) {
-    if (t.alive && t.state === 'active' && (t.ammo || 0) <= (t.ammoMax || 1) * 0.5) {
-      if (requestSupply(t, 'ammo')) did = true;
-    }
-  }
-  for (const tr of (G.traps || [])) {
-    if (tr.spent && requestSupply(tr, 'rearm')) did = true;
-  }
-  return did;
 }
 
 const PX = (() => {
@@ -11458,29 +11280,27 @@ const UI = (() => {
       if (ring.range) stroke(ring.range, col, Math.max(2, pix), 0.7);
     }
     for (const b of G.hbars) {
-      const p = proj(b.x, b.y, b.z), w = (b.boss ? 34 : b.man ? 8 : 9) * pix, h = (b.boss ? 2 : 1) * pix, x = Math.round(p.x - w / 2), y = Math.round(p.y);
+      const p = proj(b.x, b.y, b.z);
+      if (b.trapCd) {
+        const w = 12 * pix, h = pix, x = Math.round(p.x - w / 2), y = Math.round(p.y);
+        if (x < -w || x > W || y < 0 || y > H) continue;
+        c.globalAlpha = 0.82;
+        c.fillStyle = COLR.dark; c.fillRect(x - pix, y - pix, w + 2 * pix, h + 2 * pix);
+        c.fillStyle = COLR.amber || ACCENT.warning;
+        c.fillRect(x, y, Math.max(pix, Math.round(w * b.f)), h);
+        c.globalAlpha = 1;
+        continue;
+      }
+      const w = (b.boss ? 34 : b.man ? 8 : 9) * pix, h = (b.boss ? 2 : 1) * pix, x = Math.round(p.x - w / 2), y = Math.round(p.y);
       if (x < -w || x > W || y < 0 || y > H) continue;
-      c.globalAlpha = b.ammo ? (b.empty ? .95 : .88) : (b.f >= .999 ? .4 : .95);
+      c.globalAlpha = b.f >= .999 ? .4 : .95;
       c.fillStyle = COLR.dark; c.fillRect(x - pix, y - pix, w + 2 * pix, h + 2 * pix);
-      const tw = b.tower ? 16 * pix : w, tx0 = b.tower ? Math.round(p.x - tw / 2) : x;
-      if (b.tower) { c.fillStyle = COLR.dark; c.fillRect(tx0 - pix, y - pix, tw + 2 * pix, h + 2 * pix); }
-      const fill = b.ammo ? (b.empty || b.f < .22 ? COLR.red : (b.f < .55 ? ACCENT.warning : COLR.amber || ACCENT.warning)) : (b.tower ? (b.f > .5 ? ACCENT.friend : ACCENT.warning) : (b.man ? ACCENT.friend : (b.f > .5 ? ACCENT.enemy : ACCENT.warning)));
-      c.fillStyle = fill; c.fillRect(b.tower ? tx0 : x, y, Math.max(pix, Math.round((b.tower ? tw : w) * b.f)), h);
+      const twb = b.tower ? 16 * pix : w, tx0 = b.tower ? Math.round(p.x - twb / 2) : x;
+      if (b.tower) { c.fillStyle = COLR.dark; c.fillRect(tx0 - pix, y - pix, twb + 2 * pix, h + 2 * pix); }
+      c.fillStyle = b.tower ? (b.f > .5 ? ACCENT.friend : ACCENT.warning) : (b.man ? ACCENT.friend : (b.f > .5 ? ACCENT.enemy : ACCENT.warning));
+      c.fillRect(b.tower ? tx0 : x, y, Math.max(pix, Math.round((b.tower ? twb : w) * b.f)), h);
       c.globalAlpha = 1;
       if (b.boss) text(b.name, p.x, y - LH - 2 * pix, COLR.tx, { align: 'c', outline: COLR.dark });
-      if (b.ammo && b.empty) text('EMPTY', p.x, y - LH + pix, COLR.red, { align: 'c', outline: COLR.dark });
-    }
-    for (const tr of (G.traps || [])) {
-      if (!tr.spent) continue;
-      const p = proj(tr.x, (tr.y || 0) + 0.7, tr.z);
-      if (p.x < -20 || p.x > W + 20 || p.y < 0 || p.y > H) continue;
-      const lab = tr.rearming ? 'RE-ARM' : 'SPENT', tw0 = tw(lab);
-      const bw = tw0 + 4 * pix, bh = LH + pix, bx = Math.round(p.x - bw / 2), by = Math.round(p.y - bh);
-      c.globalAlpha = 0.92; c.fillStyle = COLR.dark; c.fillRect(bx, by, bw, bh);
-      c.fillStyle = tr.rearming ? ACCENT.warning : COLR.red;
-      c.fillRect(bx, by + bh - pix, bw, pix);
-      c.globalAlpha = 1;
-      text(lab, p.x, by + pix, tr.rearming ? ACCENT.warning : COLR.red, { align: 'c' });
     }
     const [iL, iT, iR, iB] = R.safe, Wr = W - iR, Hb = H - iB, tch = U.touch, mouse = U.inside && !tch && !U.panning;
     const over = (x, y, w, h) => mouse && U.mx >= x && U.mx <= x + w && U.my >= y && U.my <= y + h;
@@ -11745,8 +11565,7 @@ const UI = (() => {
         const rl = t.repairing ? 'Repairing…' : ((tch ? '' : 'R · ') + 'Repair — ' + rc);
         const bw3 = Math.max(tw(ul), tw(sl), tw(rl), tw('Confirm +' + refund)) + iw9 + 11 * s, bh = (tch ? 24 : 15) * s, by0 = Math.round((bh - LH) / 2);
         const hpLine = damaged ? ('HP ' + Math.round(t.hp) + ' / ' + t.maxHp + (t.repairing ? ' · repairing' : '')) : '';
-        const amLine = (t.ammoMax ? ('Ammo ' + Math.max(0, Math.round(t.ammo || 0)) + ' / ' + t.ammoMax + ((t.ammo || 0) <= 0 ? ' · empty' : '')) : '');
-        const st = t.kind === 'guard' ? d.n[t.lvl] + ' footmen · ' + d.hp[t.lvl] + ' health' : towerStatLine(d, t.lvl) + (hpLine ? ' · ' + hpLine : '') + (amLine ? ' · ' + amLine : '');
+        const st = t.kind === 'guard' ? d.n[t.lvl] + ' footmen · ' + d.hp[t.lvl] + ' health' : towerStatLine(d, t.lvl) + (hpLine ? ' · ' + hpLine : '');
         const nx = maxed ? t.kills + ' kills' : (t.kind === 'guard' ? 'Next: ' + d.n[L1] + ' footmen · ' + d.hp[L1] + ' health' : 'Next: ' + nextName + ' · ' + towerStatLine(d, L1));
         const wP = Math.max(bw3 * 2 + 3 * s, tw(curName) + 26 * s, tw(st), tw(nx), tw(ul) + iw9 + 20 * s, tw(rl) + iw9 + 20 * s) + mp * 2, hP = mp * 2 + LH * 3 + 6 * s + bh + (damaged ? bh + 3 * s : 0), [px, py] = place(wP, hP);
         U.menuRect = { x: px, y: py, w: wP, h: hP };
@@ -12575,14 +12394,12 @@ function step(rdt) {
   if (live) {
     updateWaves(dt); aiThink(dt);
     for (const t of G.towers) if (t.alive) t.update(dt);
-    if (typeof updateRunners === 'function') updateRunners(dt);
     updateUnits(dt);
     for (let i = G.mons.length - 1; i >= 0; i--) if (G.mons[i].dead) swapRemove(G.mons, i);
     updateProjectiles(dt);
     updateTraps(dt);
     for (const m of G.mons) drawMonster(m, G.t);
     for (const f of G.men) if (!f.dead) drawFootman(f);
-    if (typeof drawRunners === 'function') drawRunners();
     if (G.phase === 'play') {
       const k0 = (G.gold >= 70 ? 1 : .5) * (UI.manual ? 1.25 : 1);
       for (let i = 0; i < B.pads.length; i++) {
@@ -12664,7 +12481,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); UI.dropTouches(); if (!document.hidden) { _last = performance.now(); UI.keepAwake(); } });
   window.addEventListener('blur', () => UI.dropTouches());
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => setTimeout(resizeRenderer, 60));
-  window.__cw = { G, R, CAM, UI, LT, FX, AI, PX, MON, step, setPhase, spawnMonster, hitMonster, MAT, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); UI.draw(); }, bench(n = 40) { const gl = R.renderer.getContext(), px = new Uint8Array(4); applyCamera(); renderFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { applyCamera(); renderFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t0) / n).toFixed(2); }, build(i, kind, lvl) { const pad = G.B.pads[i]; if (!pad) return 'no-pad'; if (pad.tower) { const t0 = pad.tower; t0.dispose(); const ix = G.towers.indexOf(t0); if (ix >= 0) G.towers.splice(ix, 1); } G.gold += 999; const t = buildTower(pad, kind, false); if (t.state !== 'active') t.finish(); for (let l = 0; l < (lvl || 0); l++) { G.gold += 999; upgradeTower(t); if (t.state !== 'active') t.finish(); } return t.kind + t.lvl + ':' + (t.visStyle || 'none') + (t.asset ? ':glb' : ':soup') + (t.archers[0] && t.archers[0].gunMesh ? ':gun' : ''); }, humanClear() { UI.manual = true; UI.menu = null; UI.armed = null; UI.trapArmed = null; if (typeof clearTrapGhost === 'function') clearTrapGhost(); if (typeof clearRunners === 'function') clearRunners(); for (const t of G.towers.slice()) t.dispose(); G.towers.length = 0; if (G.traps) { for (const tr of G.traps) { if (tr.mesh && tr.mesh.parent) tr.mesh.parent.remove(tr.mesh); } G.traps.length = 0; } if (G.B) { G.B.traps = G.traps; for (const pad of (G.B.pads || [])) { if (pad.rubble) { if (pad.rubble.parent) pad.rubble.parent.remove(pad.rubble); if (pad.rubble.geometry) pad.rubble.geometry.dispose(); pad.rubble = null; } pad.tower = null; } } }, humanGold(n) { G.gold = n; UI.goldShown = n; return G.gold; }, humanBuild(i, kind) { const pad = G.B.pads[i]; if (!pad) return 'no-pad'; if (pad.tower) { const t0 = pad.tower; t0.dispose(); const ix = G.towers.indexOf(t0); if (ix >= 0) G.towers.splice(ix, 1); } const t = buildTower(pad, kind, true); if (!t) return 'fail-gold:' + G.gold; if (t.state !== 'active') t.finish(); return t.kind + t.lvl + ':' + (t.visStyle || 'none') + (t.asset ? ':glb' : ':soup') + ':g' + G.gold + ':n' + t.archers.length; }, humanUpgrade(i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return 'no-tower'; const ok = upgradeTower(t, true); if (!ok) return 'fail-gold:' + G.gold; if (t.state !== 'active') t.finish(); return t.kind + t.lvl + ':' + (t.visStyle || 'none') + ':g' + G.gold; }, humanSell(i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return 'no-tower'; return sellTower(t) ? ('sold:g' + G.gold) : 'fail-sell'; }, openMenu(i) { UI.manual = true; const pad = G.B.pads[i]; if (!pad) return false; UI.menu = { pad, tower: pad.tower || null, t: 1, focus: 0, sel: null, sellArm: false }; applyCamera(); renderFrame(); UI.draw(); return { has: !!UI.menu, tower: !!(UI.menu && UI.menu.tower), gold: G.gold, kinds: TOWER_KINDS.slice() }; }, gunAxes() { const out = []; const v = new THREE.Vector3(); for (const t of G.towers) { if (t.muzzleN) { t.muzzleN.updateMatrixWorld(true); const e = (t.barrel || t.carriage || t.muzzleN).matrixWorld.elements; out.push({ kind: t.kind + t.lvl, style: t.visStyle, muzzle: t.muzzleN.getWorldPosition(v).toArray(), fwd: [-e[8], -e[9], -e[10]] }); } for (const a of (t.archers || [])) if (a.gunMesh) { a.gunMesh.updateMatrixWorld(true); const e = a.gunMesh.matrixWorld.elements; out.push({ kind: 'soldier', key: a.gunMesh.userData.gunKey, vis: a.gunMesh.visible, pos: [e[12], e[13], e[14]], fwd: [-e[8], -e[9], -e[10]] }); } } return out; } };
+  window.__cw = { G, R, CAM, UI, LT, FX, AI, PX, MON, step, setPhase, spawnMonster, hitMonster, MAT, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); UI.draw(); }, bench(n = 40) { const gl = R.renderer.getContext(), px = new Uint8Array(4); applyCamera(); renderFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { applyCamera(); renderFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t0) / n).toFixed(2); }, build(i, kind, lvl) { const pad = G.B.pads[i]; if (!pad) return 'no-pad'; if (pad.tower) { const t0 = pad.tower; t0.dispose(); const ix = G.towers.indexOf(t0); if (ix >= 0) G.towers.splice(ix, 1); } G.gold += 999; const t = buildTower(pad, kind, false); if (t.state !== 'active') t.finish(); for (let l = 0; l < (lvl || 0); l++) { G.gold += 999; upgradeTower(t); if (t.state !== 'active') t.finish(); } return t.kind + t.lvl + ':' + (t.visStyle || 'none') + (t.asset ? ':glb' : ':soup') + (t.archers[0] && t.archers[0].gunMesh ? ':gun' : ''); }, humanClear() { UI.manual = true; UI.menu = null; UI.armed = null; UI.trapArmed = null; if (typeof clearTrapGhost === 'function') clearTrapGhost(); for (const t of G.towers.slice()) t.dispose(); G.towers.length = 0; if (G.traps) { for (const tr of G.traps) { if (tr.mesh && tr.mesh.parent) tr.mesh.parent.remove(tr.mesh); } G.traps.length = 0; } if (G.B) { G.B.traps = G.traps; for (const pad of (G.B.pads || [])) { if (pad.rubble) { if (pad.rubble.parent) pad.rubble.parent.remove(pad.rubble); if (pad.rubble.geometry) pad.rubble.geometry.dispose(); pad.rubble = null; } pad.tower = null; } } }, humanGold(n) { G.gold = n; UI.goldShown = n; return G.gold; }, humanBuild(i, kind) { const pad = G.B.pads[i]; if (!pad) return 'no-pad'; if (pad.tower) { const t0 = pad.tower; t0.dispose(); const ix = G.towers.indexOf(t0); if (ix >= 0) G.towers.splice(ix, 1); } const t = buildTower(pad, kind, true); if (!t) return 'fail-gold:' + G.gold; if (t.state !== 'active') t.finish(); return t.kind + t.lvl + ':' + (t.visStyle || 'none') + (t.asset ? ':glb' : ':soup') + ':g' + G.gold + ':n' + t.archers.length; }, humanUpgrade(i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return 'no-tower'; const ok = upgradeTower(t, true); if (!ok) return 'fail-gold:' + G.gold; if (t.state !== 'active') t.finish(); return t.kind + t.lvl + ':' + (t.visStyle || 'none') + ':g' + G.gold; }, humanSell(i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return 'no-tower'; return sellTower(t) ? ('sold:g' + G.gold) : 'fail-sell'; }, openMenu(i) { UI.manual = true; const pad = G.B.pads[i]; if (!pad) return false; UI.menu = { pad, tower: pad.tower || null, t: 1, focus: 0, sel: null, sellArm: false }; applyCamera(); renderFrame(); UI.draw(); return { has: !!UI.menu, tower: !!(UI.menu && UI.menu.tower), gold: G.gold, kinds: TOWER_KINDS.slice() }; }, gunAxes() { const out = []; const v = new THREE.Vector3(); for (const t of G.towers) { if (t.muzzleN) { t.muzzleN.updateMatrixWorld(true); const e = (t.barrel || t.carriage || t.muzzleN).matrixWorld.elements; out.push({ kind: t.kind + t.lvl, style: t.visStyle, muzzle: t.muzzleN.getWorldPosition(v).toArray(), fwd: [-e[8], -e[9], -e[10]] }); } for (const a of (t.archers || [])) if (a.gunMesh) { a.gunMesh.updateMatrixWorld(true); const e = a.gunMesh.matrixWorld.elements; out.push({ kind: 'soldier', key: a.gunMesh.userData.gunKey, vis: a.gunMesh.visible, pos: [e[12], e[13], e[14]], fwd: [-e[8], -e[9], -e[10]] }); } } return out; } };
   window.__cw.aimCheck = function (i, kind, lvl, tx, tz) {
     const pad = G.B.pads[i];
     if (!pad) return { err: 'no-pad' };
@@ -12799,23 +12616,34 @@ function boot() {
     return out;
   };
   window.__cw.spawnAt = function (type, frac) { const B = G.B, i = clamp(Math.round((frac == null ? 0.35 : frac) * (B.n - 1)), 8, B.n - 8); const m = spawnMonster(type, { s: i * (typeof PATH_STEP === 'number' ? PATH_STEP : 0.3), lat: 0 }); if (m) { m.vis = true; } return m ? { type: m.type, x: m.x, z: m.z, s: m.s, hp: m.hp } : { err: 'fail' }; };
-  window.__cw.requestSupply = function (i) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return { err: 'no-tower' }; t.ammo = 0; const ok = requestSupply(t, 'ammo'); return { ok, ammo: t.ammo, gold: G.gold, runners: (G.runners || []).length }; };
   window.__cw.spendTrapAt = function (frac) {
     const B = G.B, i = clamp(Math.round((frac == null ? 0.45 : frac) * (B.n - 1)), 10, B.n - 10);
     const tr = (G.traps || []).find(t => Math.abs((t.s || 0) - i * PATH_STEP) < 2) || (G.traps || [])[0];
     if (!tr) return { err: 'no-trap' };
     if (typeof markSpent === 'function') markSpent(tr);
-    const ok = requestSupply(tr, 'rearm');
-    return { ok, spent: !!tr.spent, rearming: !!tr.rearming, gold: G.gold, runners: (G.runners || []).length, x: tr.x, z: tr.z };
+    return { spent: !!tr.spent, rearmT: tr.rearmT, rearmDur: tr.rearmDur, gold: G.gold, x: tr.x, z: tr.z };
   };
-  window.__cw.towerAmmo = function (i, n) { const pad = G.B.pads[i], t = pad && pad.tower; if (!t) return { err: 'no-tower' }; if (n != null) t.ammo = n; return { ammo: t.ammo, ammoMax: t.ammoMax, kind: t.kind }; };
 
   window.__cw.aiUntilDefeat = function (maxWave, maxSec) {
     UI.manual = false; UI.menu = null; UI.trapArmed = null;
-    maxWave = maxWave || 16; maxSec = maxSec || 240;
+    maxWave = maxWave || 16; maxSec = maxSec || 900;
     let ticks = 0, tAcc = 0, lastW = waveNumber();
     const log = [];
     while (G.phase !== 'defeat' && tAcc < maxSec && ticks < 80000) {
+      step(1 / 20); tAcc += 1 / 20; ticks++;
+      const w = waveNumber();
+      if (w !== lastW) { log.push({ w: lastW, lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, phase: G.phase }); lastW = w; }
+      if (w > maxWave && G.phase === 'play' && !G.spawning && !G.mons.some(m => !m.dead)) break;
+    }
+    return { phase: G.phase, wave: waveNumber(), lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, ticks, tAcc, log, levels: G.level };
+  };
+  window.__cw.goodPlayerUntil = function (maxWave, maxSec) {
+    UI.manual = true; UI.menu = null; UI.trapArmed = null;
+    maxWave = maxWave || 16; maxSec = maxSec || 900;
+    let ticks = 0, tAcc = 0, lastW = waveNumber();
+    const log = [];
+    while (G.phase !== 'defeat' && tAcc < maxSec && ticks < 80000) {
+      if (typeof goodPlayerThink === 'function') goodPlayerThink(1 / 20);
       step(1 / 20); tAcc += 1 / 20; ticks++;
       const w = waveNumber();
       if (w !== lastW) { log.push({ w: lastW, lives: G.lives, gold: G.gold | 0, towers: G.towers.filter(t => t.alive && t.state !== 'wrecked').length, phase: G.phase }); lastW = w; }
